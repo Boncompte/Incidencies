@@ -1,5 +1,5 @@
 // Guarda una còpia de l'app perquè obri encara que el servidor estigui aturat.
-const CACHE = 'incidencies-v8';
+const CACHE = 'incidencies-v9';
 const ARXIUS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

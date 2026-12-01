@@ -189,6 +189,14 @@
     <textarea id="cfgTecnics" placeholder="Joan&#10;Pere&#10;Marta"></textarea>
     <button class="btn" id="guardarLlistes">Guardar llistes</button>
 
+    <label for="cfgModeDictat">Mode de dictat</label>
+    <select id="cfgModeDictat">
+      <option value="continu">Continu (micròfon obert durant les pauses)</option>
+      <option value="frases">Per frases (s'atura a cada pausa)</option>
+      <option value="reinici">Reinici automàtic (torna a engegar a cada pausa)</option>
+    </select>
+    <small>Si el dictat fa coses estranyes, prova un altre mode. El canvi és immediat.</small>
+
     <label>Còpia de seguretat</label>
     <div class="fila">
       <button class="btn sec" id="exportar">Exportar</button>
@@ -268,7 +276,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '8';
+const VERSIO = '9';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -489,6 +497,7 @@ function pinta() {
   $('cfgHora').value = config.hora;
   $('cfgPin').value = config.pin;
   $('cfgMaxText').value = limitText();
+  $('cfgModeDictat').value = modeDictat();
   $('cfgRelleus').value = relleus().join(', ');
   $('recuperar').style.display = llegir(K_COPIA, null) ? 'block' : 'none';
   const t = tallResum(), nr = delResum().length, nd = pendents.length - nr;
@@ -675,11 +684,14 @@ $('guardar').onclick = async () => {
 };
 
 // ---------- Dictat per veu ----------
-// El reconeixement de veu d'alguns mòbils (p. ex. Samsung) s'atura a cada pausa.
-// Mentre l'usuari no toqui "Aturar", el tornem a engegar automàticament.
+// Tres modes, configurables a Config.:
+//  - continu: el micròfon es manté obert durant les pauses (si el navegador ho permet)
+//  - frases:  s'atura en acabar cada frase; cal tornar a tocar
+//  - reinici: s'atura a cada pausa però l'app el torna a engegar sola
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const SILENCI_MAX = 20000;  // s'atura sol després de 20 s sense parlar
-let rec = null, escoltant = false, volEscoltar = false, ultimaVeu = 0, reinicis = [];
+const SILENCI_MAX = 20000;
+const modeDictat = () => ['continu', 'frases', 'reinici'].includes(config.modeDictat) ? config.modeDictat : 'continu';
+let rec = null, volEscoltar = false, ultimaVeu = 0, reinicis = [], base = '', textFinal = '';
 function botoMic(actiu) {
   $('botoMic').classList.toggle('escoltant', actiu);
   $('botoMic').textContent = actiu ? '⏹ Aturar' : '🎤 Dictar';
@@ -690,26 +702,39 @@ function aturaDictat(msg) {
   botoMic(false);
   if (msg !== undefined) $('estatMic').textContent = msg;
 }
-if (!SR) {
-  $('botoMic').style.display = 'none';
-  $('estatMic').textContent = 'Aquest navegador no permet dictar aquí. Fes servir el micròfon del teclat.';
-} else {
-  rec = new SR();
-  rec.lang = 'ca-ES';
-  rec.interimResults = true;
-  rec.continuous = false;
-  let base = '';
-  rec.onstart = () => {
-    escoltant = true;
+const norm = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
+// Alguns Android, en mode continu, repeteixen el text anterior dins el resultat nou: s'evita duplicar-lo
+function ajunta(acum, nou) {
+  const a = norm(acum), n = norm(nou);
+  if (!n) return acum;
+  if (!a) return nou.trim();
+  if (n.startsWith(a)) return nou.trim();
+  if (a.endsWith(n)) return acum;
+  return acum.trim() + ' ' + nou.trim();
+}
+function crearRec() {
+  const r = new SR();
+  r.lang = 'ca-ES';
+  r.interimResults = true;
+  r.continuous = modeDictat() === 'continu';
+  r.onstart = () => {
     base = $('descripcio').value; if (base && !/\s$/.test(base)) base += ' ';
+    textFinal = '';
     botoMic(true);
-    $('estatMic').textContent = 'Escoltant… Toca "Aturar" quan acabis.';
+    $('estatMic').textContent = modeDictat() === 'frases' ? 'Escoltant…' : 'Escoltant… Toca "Aturar" quan acabis.';
   };
-  rec.onresult = e => {
+  r.onresult = e => {
     ultimaVeu = Date.now();
-    let t = '';
-    for (let k = 0; k < e.results.length; k++) t += e.results[k][0].transcript;
-    const l = limitText(), tot = base + t;
+    let provisional = '';
+    for (let k = e.resultIndex; k < e.results.length; k++) {
+      const t = e.results[k][0].transcript;
+      if (e.results[k].isFinal) textFinal = ajunta(textFinal, t);
+      else provisional = ajunta(provisional, t);
+    }
+    // Text final + el que encara s'està reconeixent
+    let dictat = textFinal;
+    if (provisional && !norm(textFinal).endsWith(norm(provisional))) dictat = ajunta(textFinal, provisional);
+    const l = limitText(), tot = base + dictat;
     if (tot.length > l) {
       $('descripcio').value = tot.slice(0, l);
       aturaDictat(`Límit de ${l} caràcters assolit.`);
@@ -717,35 +742,40 @@ if (!SR) {
     } else $('descripcio').value = tot;
     actualitzaComptador();
   };
-  rec.onerror = e => {
-    if (e.error === 'no-speech' || e.error === 'aborted') return;  // pausa normal: es reengega a onend
+  r.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
     const msg = e.error === 'not-allowed' ? 'Permís de micròfon denegat. Revisa els permisos del navegador.'
       : e.error === 'network' ? 'Cal connexió a internet per dictar.'
       : e.error === 'audio-capture' ? 'No es troba el micròfon.'
       : 'Error de dictat: ' + e.error;
     aturaDictat(msg);
   };
-  rec.onend = () => {
-    escoltant = false;
+  r.onend = () => {
+    // Deixa el text final net (sense parts provisionals que no s'hagin confirmat)
     if (!volEscoltar) { botoMic(false); return; }
-    // Massa estona en silenci: s'atura sol
+    if (modeDictat() === 'frases') { volEscoltar = false; botoMic(false); $('estatMic').textContent = 'Toca "Dictar" per continuar.'; return; }
     if (Date.now() - ultimaVeu > SILENCI_MAX) return aturaDictat('Aturat per silenci. Toca "Dictar" per continuar.');
-    // Protecció: si es reengega massa sovint sense èxit, para
     const ara = Date.now(); reinicis = reinicis.filter(t => ara - t < 3000); reinicis.push(ara);
-    if (reinicis.length > 6) return aturaDictat('El dictat s\'atura sol. Toca "Dictar" per tornar-ho a provar.');
+    if (reinicis.length > 6) return aturaDictat('El dictat s\'atura sol. Prova un altre mode a Config.');
     setTimeout(() => {
       if (!volEscoltar) return botoMic(false);
-      try { rec.start(); } catch (e) { aturaDictat('No s\'ha pogut continuar el dictat.'); }
+      try { r.start(); } catch (e) { aturaDictat('No s\'ha pogut continuar el dictat.'); }
     }, 250);
   };
+  return r;
+}
+if (!SR) {
+  $('botoMic').style.display = 'none';
+  $('estatMic').textContent = 'Aquest navegador no permet dictar aquí. Fes servir el micròfon del teclat.';
+} else {
   $('botoMic').onclick = () => {
     if (volEscoltar) { aturaDictat('Dictat aturat.'); return; }
     if ($('descripcio').value.length >= limitText()) return error('Ja has arribat al límit de text');
+    rec = crearRec();   // es crea cada vegada, per aplicar el mode triat
     volEscoltar = true; ultimaVeu = Date.now(); reinicis = [];
     botoMic(true);
     try { rec.start(); } catch (e) { aturaDictat('No s\'ha pogut iniciar el dictat.'); }
   };
-  // Si es surt de l'app o es canvia de pestanya, para el dictat
   document.addEventListener('visibilitychange', () => { if (document.hidden && volEscoltar) aturaDictat('Dictat aturat.'); });
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => { if (volEscoltar) aturaDictat(''); }));
   $('guardar').addEventListener('click', () => { if (volEscoltar) aturaDictat(''); }, true);
@@ -827,6 +857,10 @@ $('extraSi').onclick = () => {
 
 // ---------- Configuració: part lliure ----------
 const linies = t => [...new Set(t.split('\n').map(s => s.trim()).filter(Boolean))];
+$('cfgModeDictat').onchange = () => {
+  config.modeDictat = $('cfgModeDictat').value; escriure(K_CFG, config);
+  ok('Mode de dictat: ' + $('cfgModeDictat').selectedOptions[0].text.split(' (')[0]);
+};
 $('guardarLlistes').onclick = () => {
   config.maquines = linies($('cfgMaquines').value);
   config.tecnics = linies($('cfgTecnics').value);
