@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incidències</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f5fa8">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --blau:#1f5fa8; --gris:#f2f4f7; --vora:#d0d5dd; --text:#1d2939; --vermell:#c0392b; --verd:#1e8449; --taronja:#b9770e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, sans-serif; color:var(--text); background:#fff; font-size:17px; }
+  header { background:var(--blau); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:19px; margin:0; }
+  nav { display:flex; border-bottom:1px solid var(--vora); position:sticky; top:0; background:#fff; z-index:2; }
+  nav button { flex:1; padding:12px 4px; border:0; background:var(--gris); font-size:15px; }
+  nav button.actiu { background:#fff; font-weight:600; border-bottom:3px solid var(--blau); }
+  main { padding:16px; padding-bottom:80px; }
+  .vista { display:none; } .vista.activa { display:block; }
+  label { display:block; font-weight:600; margin:14px 0 6px; }
+  select, input, textarea { width:100%; padding:12px; font-size:17px; border:1px solid var(--vora); border-radius:8px; font-family:inherit; background:#fff; }
+  textarea { min-height:140px; resize:vertical; }
+  .btn { display:block; width:100%; padding:14px; margin-top:14px; font-size:17px; border:0; border-radius:8px; background:var(--blau); color:#fff; font-weight:600; }
+  .btn.sec { background:var(--gris); color:var(--text); border:1px solid var(--vora); }
+  .btn.perill { background:#fff; color:var(--vermell); border:1px solid var(--vermell); }
+  .btn.mic { background:var(--verd); }
+  .btn.mic.escoltant { background:var(--vermell); }
+  .fila { display:flex; gap:10px; } .fila > * { flex:1; }
+  .opcions { display:flex; gap:8px; flex-wrap:wrap; }
+  .opcions button { flex:1; min-width:30%; padding:12px 6px; font-size:16px; border:1px solid var(--vora); border-radius:8px; background:#fff; }
+  .opcions button.sel { background:var(--blau); color:#fff; border-color:var(--blau); font-weight:600; }
+  .opcions button.sel.si { background:var(--vermell); border-color:var(--vermell); }
+  .temps { display:flex; gap:10px; align-items:center; margin-top:10px; }
+  .temps input { width:90px; text-align:center; }
+  .targeta { border:1px solid var(--vora); border-radius:8px; padding:12px; margin-bottom:10px; }
+  .targeta.afecta { border-left:5px solid var(--vermell); }
+  .targeta .cap { display:flex; justify-content:space-between; gap:8px; font-size:14px; color:#475467; margin-bottom:6px; }
+  .targeta .maq { font-weight:700; color:var(--text); font-size:16px; }
+  .targeta .text { white-space:pre-wrap; margin-top:6px; }
+  .targeta .seg { font-size:14px; color:var(--blau); margin-bottom:6px; }
+  .etiquetes { display:flex; gap:6px; flex-wrap:wrap; }
+  .etiqueta { font-size:12px; padding:3px 8px; border-radius:10px; background:var(--gris); color:#475467; }
+  .e-resolta { background:#e8f5e9; color:var(--verd); }
+  .e-pendent { background:#fff4e0; color:var(--taronja); }
+  .e-recanvi { background:#fdecea; color:var(--vermell); }
+  .e-afecta { background:var(--vermell); color:#fff; }
+  .e-enviada { background:#e8f5e9; color:var(--verd); }
+  .e-noenviada { background:#eef2f8; color:var(--blau); }
+  .e-seguiment { background:#eef2f8; color:var(--blau); }
+  .e-avisada { background:#f3e8fd; color:#6b2fa3; }
+  .accions { display:flex; gap:18px; margin-top:8px; flex-wrap:wrap; }
+  .accions button { background:none; border:0; font-size:15px; padding:4px 0; color:var(--blau); }
+  .accions .esborrar { color:var(--vermell); }
+  .accions .seguir { font-weight:600; }
+  .avis { padding:12px; border-radius:8px; background:#fff8e1; margin-top:12px; font-size:15px; }
+  .alerta { padding:12px 14px; background:var(--vermell); color:#fff; font-weight:600; display:none; }
+  .alerta button { margin-top:8px; background:#fff; color:var(--vermell); border:0; border-radius:6px; padding:8px 12px; font-weight:600; font-size:15px; }
+  .bandera { padding:10px 12px; border-radius:8px; background:#eef2f8; color:var(--blau); font-weight:600; display:none; }
+  .bloc { border:1px solid var(--vora); border-radius:10px; padding:4px 14px 14px; margin-top:20px; }
+  .bloc h3 { margin:14px 0 4px; }
+  h3 { font-size:16px; margin:20px 0 10px; }
+  .missatge { position:fixed; left:24px; right:24px; top:40%; padding:22px 16px; border-radius:12px; background:#1d2939; color:#fff; display:none; text-align:center; z-index:7; font-size:19px; font-weight:700; box-shadow:0 8px 30px rgba(0,0,0,.3); }
+  .missatge.ok { background:var(--verd); }
+  .missatge.error { background:var(--vermell); }
+  .actualitza { padding:12px 14px; background:#1d2939; color:#fff; display:none; }
+  .actualitza button { margin-top:8px; background:#fff; color:#1d2939; border:0; border-radius:6px; padding:8px 12px; font-weight:600; font-size:15px; }
+  .versio { text-align:center; margin-top:24px; color:#98a2b3; font-size:13px; }
+  .tard { font-size:13px; color:var(--taronja); }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:16px; z-index:6; }
+  .modal .caixa { background:#fff; border-radius:10px; padding:18px; width:100%; max-width:420px; }
+  #modalText, #pinText { white-space:pre-line; }
+  .filtreActiu { border:2px solid var(--blau); background:#eef2f8; }
+  select.ressalta { border:2px solid var(--taronja); background:#fff8ec; }
+  .avisTecnic { color:var(--taronja); font-weight:600; }
+  .comptador { text-align:right; font-size:14px; color:#667085; margin-top:4px; }
+  .comptador.aprop { color:var(--taronja); font-weight:600; }
+  .comptador.ple { color:var(--vermell); font-weight:700; }
+  .extraItem { display:flex; gap:12px; align-items:flex-start; padding:10px 4px; border-bottom:1px solid var(--vora); font-size:15px; }
+  .extraItem input { width:24px; height:24px; flex:none; margin-top:2px; }
+  .extraItem .t { white-space:pre-wrap; color:#475467; }
+  .enllac { background:none; border:0; color:var(--blau); font-size:15px; padding:10px 0 0; text-decoration:underline; }
+  small { color:#667085; }
+  .obertes { margin-top:10px; padding:12px; border-radius:8px; background:#fff4e0; border:1px solid #f0c36d; }
+  .obertes .tit { font-weight:700; color:var(--taronja); margin-bottom:8px; }
+  .obertes .item { background:#fff; border:1px solid #f0d9a8; border-radius:8px; padding:10px; margin-bottom:8px; font-size:15px; }
+  .obertes .item .txt { margin:4px 0 8px; white-space:pre-wrap; }
+  .obertes .item button { width:100%; padding:10px; font-size:15px; border:0; border-radius:6px; background:var(--blau); color:#fff; font-weight:600; }
+  .obertes .nova { width:100%; padding:10px; font-size:15px; border:1px solid var(--vora); border-radius:6px; background:#fff; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titol">Incidències</h1>
+  <span id="comptador" style="font-size:14px"></span>
+</header>
+<div class="actualitza" id="actualitza">
+  <div>🔄 Hi ha una versió nova de l'app.</div>
+  <button id="actualitzaAra">Actualitzar ara</button>
+</div>
+<div class="alerta" id="alerta">
+  <div id="alertaText"></div>
+  <button id="alertaAnar">Anar a enviar</button>
+</div>
+<nav>
+  <button data-vista="nova" class="actiu">Nova</button>
+  <button data-vista="torn">Torn</button>
+  <button data-vista="historic">Històric</button>
+  <button data-vista="config">Config.</button>
+</nav>
+
+<main>
+  <!-- NOVA / EDITAR / SEGUIMENT -->
+  <section id="nova" class="vista activa">
+    <div class="bandera" id="bandera"></div>
+    <label for="maquina">Màquina</label>
+    <select id="maquina"></select>
+    <div id="avisObertes" class="obertes" style="display:none"></div>
+
+    <label for="tecnic">Tècnic</label>
+    <select id="tecnic"></select>
+    <small id="avisTecnic" class="avisTecnic" style="display:none">Nou torn: tria el teu nom</small>
+
+    <label for="descripcio">Què s'hi ha fet</label>
+    <textarea id="descripcio" placeholder="Toca el micròfon i parla, o escriu"></textarea>
+    <div class="comptador" id="comptadorText"></div>
+    <button class="btn mic" id="botoMic">🎤 Dictar</button>
+    <small id="estatMic"></small>
+
+    <label>Estat</label>
+    <div class="opcions" id="estat">
+      <button data-v="resolta">Resolta</button>
+      <button data-v="pendent">Pendent</button>
+      <button data-v="recanvi">Cal recanvi</button>
+    </div>
+
+    <label>Afecta producció?</label>
+    <div class="opcions" id="afecta">
+      <button data-v="no">No</button>
+      <button data-v="si" class="si">Sí</button>
+    </div>
+    <div id="blocTemps" style="display:none">
+      <label style="margin-top:12px">Temps d'aturada</label>
+      <div class="temps">
+        <input id="hores" type="number" inputmode="numeric" min="0" placeholder="0"> <span>h</span>
+        <input id="minuts" type="number" inputmode="numeric" min="0" max="59" placeholder="0"> <span>min</span>
+      </div>
+    </div>
+
+    <button class="btn" id="guardar">Guardar incidència</button>
+    <button class="btn sec" id="cancelar" style="display:none">Cancel·lar</button>
+  </section>
+
+  <!-- TORN ACTUAL -->
+  <section id="torn" class="vista">
+    <h3>Pendents d'enviar a l'encarregat</h3>
+    <div id="llistaTorn"></div>
+    <button class="btn" id="enviarResum">✉️ Enviar resum a l'encarregat</button>
+    <button class="btn sec" id="enviamentExtra">⚡ Enviament extra</button>
+    <p style="margin:6px 0 0"><small id="infoTall"></small></p>
+    <h3>Màquines amb feina pendent</h3>
+    <p style="margin-top:-6px"><small>Incidències no resoltes (de qualsevol dia). Feu-hi "Afegir seguiment" quan s'hi treballi.</small></p>
+    <div id="llistaNoResoltes"></div>
+  </section>
+
+  <!-- HISTÒRIC -->
+  <section id="historic" class="vista">
+    <div class="fila">
+      <select id="filtreMaquina"></select>
+      <select id="filtreEstat">
+        <option value="">Tots els estats</option>
+        <option value="oberta">No resoltes</option>
+        <option value="resolta">Resoltes</option>
+        <option value="pendent">Pendents</option>
+        <option value="recanvi">Cal recanvi</option>
+        <option value="afecta">Afecten producció</option>
+      </select>
+    </div>
+    <input id="cerca" placeholder="Cerca text..." style="margin-top:10px">
+    <div id="llistaHistoric" style="margin-top:12px"></div>
+  </section>
+
+  <!-- CONFIGURACIÓ -->
+  <section id="config" class="vista">
+    <!-- Part lliure -->
+    <label for="cfgMaquines">Màquines (una per línia)</label>
+    <textarea id="cfgMaquines" placeholder="TWINPACK&#10;CONDI&#10;SLEEVER"></textarea>
+    <label for="cfgTecnics">Tècnics (un per línia)</label>
+    <textarea id="cfgTecnics" placeholder="Joan&#10;Pere&#10;Marta"></textarea>
+    <button class="btn" id="guardarLlistes">Guardar llistes</button>
+
+    <label>Còpia de seguretat</label>
+    <div class="fila">
+      <button class="btn sec" id="exportar">Exportar</button>
+      <button class="btn sec" id="compartir">Compartir còpia</button>
+    </div>
+    <small id="ultimaCompartida"></small>
+    <div class="avis">Les dades es guarden només en aquest mòbil. Cada vegada que s'envia el resum es desa una còpia a Descàrregues, però si el mòbil es perd, es perd també la còpia. Un cop per setmana, feu "Compartir còpia" i envieu-la al correu de la secció.</div>
+
+    <!-- Part protegida -->
+    <div class="bloc">
+      <h3>🔒 Opcions protegides</h3>
+      <div id="bloquejat">
+        <small>Secció, correu, hora, PIN i importar dades.</small>
+        <button class="btn sec" id="desbloquejar">Desbloquejar</button>
+      </div>
+      <div id="protegit" style="display:none">
+        <div class="avis" id="senseP" style="display:none">No hi ha PIN configurat: aquestes opcions estan obertes a tothom. Recomanem posar-ne un.</div>
+        <label for="cfgSeccio">Nom de la secció</label>
+        <input id="cfgSeccio" placeholder="Ex: BOTELLA UHT">
+        <label for="cfgCorreu">Correu de l'encarregat</label>
+        <input id="cfgCorreu" type="email" placeholder="encarregat@empresa.com">
+        <label for="cfgHora">Hora d'enviament del resum</label>
+        <input id="cfgHora" type="time">
+        <label for="cfgMaxText">Longitud màxima del text (caràcters)</label>
+        <input id="cfgMaxText" type="number" inputmode="numeric" min="50" step="50">
+        <label for="cfgRelleus">Hores de relleu (el tècnic es reinicia)</label>
+        <input id="cfgRelleus" placeholder="6:00, 14:00, 21:00">
+        <label for="cfgPin">PIN (en blanc = sense PIN)</label>
+        <input id="cfgPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Ex: 4 xifres">
+        <button class="btn" id="guardarProtegit">Guardar opcions protegides</button>
+
+        <label>Importar dades</label>
+        <button class="btn perill" id="importarBoto">Importar (substitueix les dades)</button>
+        <input type="file" id="importar" accept=".json,.txt,application/json,text/plain" style="display:none">
+        <button class="btn sec" id="recuperar" style="display:none">Recuperar dades d'abans de l'última importació</button>
+        <button class="btn sec" id="bloquejar">Tornar a bloquejar</button>
+      </div>
+    </div>
+    <div class="versio" id="versio"></div>
+  </section>
+</main>
+
+<div class="missatge" id="missatge"></div>
+
+<div class="modal" id="modal">
+  <div class="caixa">
+    <p id="modalText"></p>
+    <div class="fila">
+      <button class="btn sec" id="modalNo">No</button>
+      <button class="btn" id="modalSi">Sí</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalExtra">
+  <div class="caixa" style="max-height:85vh; display:flex; flex-direction:column">
+    <p style="margin-top:0"><b>Enviament extra</b><br><small>Tria les incidències que vols enviar ara a l'encarregat. Sortiran igualment al resum diari amb la marca "ja avisat".</small></p>
+    <div id="llistaExtra" style="overflow:auto; flex:1"></div>
+    <div class="fila">
+      <button class="btn sec" id="extraNo">Cancel·lar</button>
+      <button class="btn" id="extraSi">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalPin">
+  <div class="caixa">
+    <p id="pinText">Introdueix el PIN</p>
+    <input id="pinInput" type="password" autocomplete="off">
+    <div class="fila">
+      <button class="btn sec" id="pinNo">Cancel·lar</button>
+      <button class="btn" id="pinSi">D'acord</button>
+    </div>
+    <button class="enllac" id="pinOblidat">He oblidat el PIN</button>
+  </div>
+</div>
+
+<script>
+// ---------- Dades ----------
+const VERSIO = '7';
+const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
+const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
+
+function llegir(k, defecte) {
+  try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : defecte; }
+  catch (e) { return defecte; }
+}
+function escriure(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch (e) { error('Error en guardar les dades'); return false; }
+}
+// ---------- Relleus de torn ----------
+function llegeixRelleus(t) {
+  const parts = String(t).split(/[,;\s]+/).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    const m = p.match(/^(\d{1,2})(?:[:.h](\d{2}))?$/);
+    if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null;
+    out.push(String(+m[1]).padStart(2, '0') + ':' + (m[2] || '00'));
+  }
+  return out.length ? [...new Set(out)].sort() : null;
+}
+const relleus = () => (Array.isArray(config.relleus) && config.relleus.length) ? config.relleus : ['06:00', '14:00', '21:00'];
+function darrerRelleu() {
+  // L'última hora de relleu que ja ha passat (avui o ahir)
+  const ara = new Date(); let millor = null;
+  for (const dies of [0, -1]) for (const r of relleus()) {
+    const [h, m] = r.split(':').map(Number);
+    const d = new Date(ara); d.setDate(d.getDate() + dies); d.setHours(h, m, 0, 0);
+    if (d <= ara && (!millor || d > millor)) millor = d;
+  }
+  return millor;
+}
+// El tècnic recordat només val dins el torn en què es va triar
+function tecnicVigent() {
+  if (!config.tecnic || !config.tecnics.includes(config.tecnic) || !config.tecnicHora) return '';
+  const r = darrerRelleu();
+  return (r && new Date(config.tecnicHora) < r) ? '' : config.tecnic;
+}
+function recordaTecnic(nom) { config.tecnic = nom; config.tecnicHora = new Date().toISOString(); escriure(K_CFG, config); }
+function marcaTecnic() {
+  const buit = !$('tecnic').value;
+  $('tecnic').classList.toggle('ressalta', buit && !editantId);
+  $('avisTecnic').style.display = (buit && !editantId) ? 'block' : 'none';
+}
+
+function normalitza(llista) {
+  llista.forEach(i => { if (!i.estat) i.estat = 'resolta'; if (i.afecta === undefined) i.afecta = false; });
+  return llista;
+}
+let incidencies = normalitza(llegir(K_INC, []));
+let config = Object.assign({ seccio:'', correu:'', maquines:[], tecnics:null, tecnic:'', hora:'06:00', pin:'' }, llegir(K_CFG, {}));
+if (!Array.isArray(config.tecnics)) {
+  // Primera vegada amb aquesta versió: crea la llista amb els noms ja usats
+  config.tecnics = [...new Set(incidencies.map(i => i.tecnic).concat(config.tecnic).filter(Boolean))];
+  escriure(K_CFG, config);
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dataText = iso => new Date(iso).toLocaleString('ca-ES', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+const dataCurta = iso => new Date(iso).toLocaleString('ca-ES', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+const quan = i => i.dataInc || i.data;           // quan va passar
+const perHora = (a, b) => new Date(quan(a)) - new Date(quan(b));
+const registradaTard = i => i.dataInc && Math.abs(new Date(i.data) - new Date(i.dataInc)) > 10 * 60000;
+const horaCurta = iso => new Date(iso).toLocaleTimeString('ca-ES', { hour:'2-digit', minute:'2-digit' });
+function aLocal(d) { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); }
+const limitText = () => Math.max(50, parseInt(config.maxText, 10) || 600);
+function actualitzaComptador() {
+  const l = limitText(), n = $('descripcio').value.length, c = $('comptadorText');
+  const ed = editantId && perId(editantId);
+  $('descripcio').maxLength = Math.max(l, ed ? ed.text.length : 0);  // un text antic més llarg no es retalla
+  c.className = 'comptador' + (n >= l ? ' ple' : n >= l * 0.8 ? ' aprop' : '');
+  c.textContent = (n >= l ? 'Límit assolit. ' : n >= l * 0.8 ? 'Resumeix, que això no és el WhatsApp 😜 ' : '') + `${n} / ${l}`;
+}
+const tempsText = m => { if (!m) return ''; const h = Math.floor(m/60), r = m % 60; return ((h ? h + ' h ' : '') + (r ? r + ' min' : '')).trim(); };
+
+// ---------- Seguiments ----------
+const perId = id => incidencies.find(i => i.id === id);
+const fills = id => incidencies.filter(i => i.seguimentDe === id);
+function darrer(i) { let c = i; for (let n = 0; n < 1000; n++) { const f = fills(c.id); if (!f.length) return c; c = f[f.length - 1]; } return c; }
+const oberta = i => i.estat !== 'resolta' && !fills(i.id).length;
+const bloquejada = i => i.enviada || i.avisada;   // ja ha arribat a l'encarregat
+
+function avisa(t, tipus) {
+  const m = $('missatge'); m.textContent = t; m.className = 'missatge ' + (tipus || ''); m.style.display = 'block';
+  clearTimeout(avisa._t); avisa._t = setTimeout(() => m.style.display = 'none', tipus === 'ok' ? 2000 : 2800);
+}
+function ok(t) { avisa('✓ ' + t, 'ok'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
+function error(t) { avisa(t, 'error'); }
+function pregunta(text) {
+  return new Promise(res => {
+    $('modalText').textContent = text; $('modal').style.display = 'flex';
+    $('modalSi').onclick = () => { $('modal').style.display = 'none'; res(true); };
+    $('modalNo').onclick = () => { $('modal').style.display = 'none'; res(false); };
+  });
+}
+function demanaText(text, ambOblidat) {
+  return new Promise(res => {
+    $('pinText').textContent = text; $('pinInput').value = '';
+    $('pinOblidat').style.display = ambOblidat ? 'block' : 'none';
+    $('modalPin').style.display = 'flex'; $('pinInput').focus();
+    const tanca = v => { $('modalPin').style.display = 'none'; res(v); };
+    $('pinSi').onclick = () => tanca($('pinInput').value);
+    $('pinNo').onclick = () => tanca(null);
+    $('pinOblidat').onclick = () => tanca({ oblidat:true });
+  });
+}
+
+// ---------- Navegació ----------
+let desbloquejat = false;
+function anarA(vista) {
+  if (vista !== 'config') desbloquejat = false; // en sortir de Config. es torna a bloquejar
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('actiu', x.dataset.vista === vista));
+  document.querySelectorAll('.vista').forEach(v => v.classList.toggle('activa', v.id === vista));
+  window.scrollTo(0, 0);
+  pinta();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => anarA(b.dataset.vista));
+
+// ---------- Botons d'opció ----------
+let estatSel = 'resolta', afectaSel = 'no';
+function marcaOpcions() {
+  document.querySelectorAll('#estat button').forEach(b => b.classList.toggle('sel', b.dataset.v === estatSel));
+  document.querySelectorAll('#afecta button').forEach(b => b.classList.toggle('sel', b.dataset.v === afectaSel));
+  $('blocTemps').style.display = afectaSel === 'si' ? 'block' : 'none';
+}
+document.querySelectorAll('#estat button').forEach(b => b.onclick = () => { estatSel = b.dataset.v; marcaOpcions(); });
+document.querySelectorAll('#afecta button').forEach(b => b.onclick = () => { afectaSel = b.dataset.v; marcaOpcions(); });
+
+// ---------- Pintar ----------
+function omplirSelect(sel, llista, primera, extra) {
+  const actual = sel.value;
+  const l = llista.slice();
+  if (extra && !l.includes(extra)) l.push(extra); // valor antic que ja no és a la llista
+  sel.innerHTML = [`<option value="">${primera}</option>`].concat(l.map(m => `<option>${esc(m)}</option>`)).join('');
+  sel.value = actual;
+}
+function targeta(i) {
+  const etiq = [`<span class="etiqueta e-${i.estat}">${ESTATS[i.estat]}</span>`];
+  if (i.afecta) etiq.push(`<span class="etiqueta e-afecta">Afecta producció${i.minutsAturada ? ' · ' + tempsText(i.minutsAturada) : ''}</span>`);
+  const f = fills(i.id);
+  if (f.length) {
+    const d = darrer(i);
+    etiq.push(d.estat === 'resolta'
+      ? `<span class="etiqueta e-resolta">Tancada en seguiment ${dataCurta(quan(d))}</span>`
+      : `<span class="etiqueta e-seguiment">En seguiment</span>`);
+  }
+  if (i.avisada) etiq.push(`<span class="etiqueta e-avisada">Avisada ${dataCurta(i.dataAvis)}</span>`);
+  etiq.push(`<span class="etiqueta ${i.enviada ? 'e-enviada' : 'e-noenviada'}">${i.enviada ? 'Enviada al resum' : 'Pendent de resum'}</span>`);
+  const o = i.seguimentDe && perId(i.seguimentDe);
+  const acc = [];
+  if (!bloquejada(i)) acc.push(`<button data-accio="editar" data-id="${i.id}">Editar</button>`);
+  if (!bloquejada(i) && !f.length) acc.push(`<button class="esborrar" data-accio="esborrar" data-id="${i.id}">Esborrar</button>`);
+  if (oberta(i)) acc.push(`<button class="seguir" data-accio="seguir" data-id="${i.id}">↪ Afegir seguiment</button>`);
+  return `<div class="targeta ${i.afecta ? 'afecta' : ''}">
+    <div class="cap"><span class="maq">${esc(i.maquina)}</span><span>${dataText(quan(i))}</span></div>
+    ${registradaTard(i) ? `<div class="tard">registrada ${dataCurta(i.data)}</div>` : ''}
+    ${!i.enviada && new Date(quan(i)) >= tallResum() ? `<div class="tard">per al resum de demà</div>` : ''}
+    ${o ? `<div class="seg">↪ Seguiment de ${esc(o.maquina)} del ${dataCurta(quan(o))}</div>` : ''}
+    <div class="cap"><span>${esc(i.tecnic || '')}</span>${i.editada ? `<span>editada ${dataCurta(i.editada)}</span>` : ''}</div>
+    <div class="etiquetes">${etiq.join('')}</div>
+    <div class="text">${esc(i.text)}</div>
+    ${acc.length ? `<div class="accions">${acc.join('')}</div>` : ''}
+  </div>`;
+}
+const llistaHTML = (arr, buit) => arr.length ? arr.slice().sort(perHora).reverse().map(targeta).join('') : `<p><small>${buit}</small></p>`;
+
+function pinta() {
+  $('titol').textContent = config.seccio ? 'Incidències · ' + config.seccio : 'Incidències';
+  const ed = editantId && perId(editantId);
+  omplirSelect($('maquina'), config.maquines, '— Tria una màquina —', ed ? ed.maquina : (seguimentId && perId(seguimentId) ? perId(seguimentId).maquina : ''));
+  omplirSelect($('tecnic'), config.tecnics, '— Tria el tècnic —', ed && ed.tecnic);
+  omplirSelect($('filtreMaquina'), config.maquines, 'Totes les màquines');
+  if (!$('tecnic').value && !editantId) $('tecnic').value = tecnicVigent();
+  marcaTecnic(); actualitzaComptador();
+  marcaOpcions();
+  mostraObertes();
+
+  const pendents = incidencies.filter(i => !i.enviada);
+  $('comptador').textContent = pendents.length ? pendents.length + ' sense enviar' : '';
+  $('llistaTorn').innerHTML = llistaHTML(pendents, 'No hi ha incidències pendents d\'enviar.');
+  $('llistaNoResoltes').innerHTML = llistaHTML(incidencies.filter(oberta), 'Cap màquina amb feina pendent.');
+
+  const fm = $('filtreMaquina').value, fe = $('filtreEstat').value, q = $('cerca').value.trim().toLowerCase();
+  const filtrades = incidencies.filter(i =>
+    (!fm || i.maquina === fm) &&
+    (!fe || (fe === 'afecta' ? i.afecta : fe === 'oberta' ? oberta(i) : i.estat === fe)) &&
+    (!q || (i.text + ' ' + i.maquina + ' ' + (i.tecnic||'')).toLowerCase().includes(q)));
+  if (filtrades.length || !incidencies.length) {
+    $('llistaHistoric').innerHTML = llistaHTML(filtrades, 'Encara no hi ha incidències.');
+  } else {
+    // Cap resultat: explica-ho perquè no sembli que no hi ha historial
+    const deMaq = fm ? incidencies.filter(i => i.maquina === fm).length : incidencies.length;
+    const filtres = [];
+    if (fe) filtres.push(`"${$('filtreEstat').selectedOptions[0].text}"`);
+    if (q) filtres.push(`el text "${esc($('cerca').value.trim())}"`);
+    $('llistaHistoric').innerHTML = `<div class="avis">Cap incidència${fm ? ' de <b>' + esc(fm) + '</b>' : ''} amb ${filtres.join(' i ')}.<br>` +
+      `${fm ? 'Aquesta màquina' : 'En total'} en té <b>${deMaq}</b>.` +
+      `<button class="btn sec" id="treureFiltres">Treure filtres</button></div>`;
+    $('treureFiltres').onclick = () => { $('filtreEstat').value = ''; $('cerca').value = ''; pinta(); };
+  }
+  // Ressalta els filtres actius
+  $('filtreMaquina').classList.toggle('filtreActiu', !!fm);
+  $('filtreEstat').classList.toggle('filtreActiu', !!fe);
+  $('cerca').classList.toggle('filtreActiu', !!q);
+
+  // Config.
+  $('cfgMaquines').value = config.maquines.join('\n');
+  $('cfgTecnics').value = config.tecnics.join('\n');
+  const obert = desbloquejat || !config.pin;
+  $('bloquejat').style.display = obert ? 'none' : 'block';
+  $('protegit').style.display = obert ? 'block' : 'none';
+  $('senseP').style.display = config.pin ? 'none' : 'block';
+  $('bloquejar').style.display = config.pin ? 'block' : 'none';
+  $('cfgSeccio').value = config.seccio;
+  $('cfgCorreu').value = config.correu;
+  $('cfgHora').value = config.hora;
+  $('cfgPin').value = config.pin;
+  $('cfgMaxText').value = limitText();
+  $('cfgRelleus').value = relleus().join(', ');
+  $('recuperar').style.display = llegir(K_COPIA, null) ? 'block' : 'none';
+  const t = tallResum(), nr = delResum().length, nd = pendents.length - nr;
+  $('infoTall').textContent = `El resum inclou les incidències fins a les ${horaCurta(t)} del ${t.toLocaleDateString('ca-ES')} (${nr}).` +
+    (nd ? ` ${nd} ${nd > 1 ? 'aniran' : 'anirà'} al resum de demà.` : '');
+  $('ultimaCompartida').textContent = config.ultimaCompartida ? 'Última còpia compartida: ' + dataText(config.ultimaCompartida) : 'Encara no s\'ha compartit cap còpia.';
+  comprovaHora();
+}
+// En canviar de màquina, es mostren totes les seves incidències (l'estat torna a "Tots")
+$('filtreMaquina').onchange = () => { $('filtreEstat').value = ''; pinta(); };
+$('filtreEstat').onchange = pinta;
+$('cerca').oninput = pinta;
+
+// ---------- Avís d'hora d'enviament ----------
+function limitTorn() {
+  const [h, m] = (config.hora || '06:00').split(':').map(Number);
+  const ara = new Date(), lim = new Date(ara);
+  lim.setHours(h, m, 0, 0);
+  if (lim > ara) lim.setDate(lim.getDate() - 1);
+  return lim;
+}
+// Tall del resum: l'hora d'enviament més propera (la d'avui o la de demà).
+// Ex.: amb 06:00, si s'envia a les 5:50 o a les 6:20, el tall és avui a les 6:00.
+function tallResum() {
+  const [h, m] = (config.hora || '06:00').split(':').map(Number);
+  const ara = new Date(), avui = new Date(ara); avui.setHours(h, m, 0, 0);
+  const cands = [-1, 0, 1].map(d => { const x = new Date(avui); x.setDate(x.getDate() + d); return x; });
+  return cands.reduce((a, b) => Math.abs(b - ara) < Math.abs(a - ara) ? b : a);
+}
+const delResum = () => { const t = tallResum(); return incidencies.filter(i => !i.enviada && new Date(quan(i)) < t); };
+function comprovaHora() {
+  const lim = limitTorn();
+  const n = incidencies.filter(i => !i.enviada && new Date(quan(i)) < lim).length;
+  $('alerta').style.display = n ? 'block' : 'none';
+  $('alertaText').textContent = `🕕 Toca enviar el resum del dia: ${n} ${n > 1 ? 'incidències' : 'incidència'} fins a les ${config.hora}.`;
+}
+$('alertaAnar').onclick = () => anarA('torn');
+setInterval(comprovaHora, 60000);
+
+// ---------- Accions de les targetes ----------
+document.querySelector('main').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-accio]'); if (!b) return;
+  const inc = perId(b.dataset.id); if (!inc) return;
+  if (b.dataset.accio === 'esborrar') {
+    if (bloquejada(inc) || fills(inc.id).length) return error('Aquesta incidència no es pot esborrar');
+    if (await pregunta('Segur que vols esborrar aquesta incidència?')) {
+      incidencies = incidencies.filter(i => i.id !== inc.id);
+      escriure(K_INC, incidencies); pinta();
+    }
+  } else if (b.dataset.accio === 'editar') {
+    if (bloquejada(inc)) return error('Una incidència enviada no es pot modificar');
+    comencaEdicio(inc);
+  } else if (b.dataset.accio === 'seguir') {
+    comencaSeguiment(inc);
+  }
+});
+
+// ---------- Formulari ----------
+let editantId = null, seguimentId = null, decisioNova = null;
+function bandera(text) { $('bandera').textContent = text; $('bandera').style.display = text ? 'block' : 'none'; }
+
+// Incidències obertes de la màquina triada (quan es fa una incidència nova)
+const obertesDe = maq => incidencies.filter(i => i.maquina === maq && oberta(i));
+function mostraObertes() {
+  const maq = $('maquina').value, caixa = $('avisObertes');
+  const ob = (!editantId && !seguimentId && maq && decisioNova !== maq) ? obertesDe(maq) : [];
+  if (!ob.length) { caixa.style.display = 'none'; caixa.innerHTML = ''; return; }
+  caixa.innerHTML = `<div class="tit">⚠️ ${esc(maq)} té ${ob.length} ${ob.length > 1 ? 'incidències' : 'incidència'} pendent${ob.length > 1 ? 's' : ''}:</div>` +
+    ob.slice().reverse().map(i => `<div class="item">
+      <b>${ESTATS[i.estat]}</b> · ${dataCurta(quan(i))}${i.tecnic ? ' · ' + esc(i.tecnic) : ''}
+      <div class="txt">${esc(i.text)}</div>
+      <button data-seg="${i.id}">És aquesta: fer-ne el seguiment</button>
+    </div>`).join('') +
+    `<button class="nova" id="esNova">És una incidència nova</button>`;
+  caixa.style.display = 'block';
+}
+$('avisObertes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'esNova') { decisioNova = $('maquina').value; mostraObertes(); return; }
+  const orig = perId(b.dataset.seg); if (orig) convertirASeguiment(orig);
+});
+function convertirASeguiment(orig) {
+  // Manté el que ja s'hagi escrit o dictat
+  seguimentId = orig.id;
+  bandera(`↪ Seguiment de ${orig.maquina} del ${dataCurta(quan(orig))} (${ESTATS[orig.estat]})`);
+  $('cancelar').style.display = 'block';
+  $('guardar').textContent = 'Guardar seguiment';
+  mostraObertes();
+}
+$('maquina').onchange = () => {
+  // Si es canvia de màquina durant un seguiment, deixa de ser seguiment
+  if (seguimentId && !editantId) {
+    const o = perId(seguimentId);
+    if (!o || o.maquina !== $('maquina').value) {
+      seguimentId = null; bandera('');
+      $('cancelar').style.display = 'none'; $('guardar').textContent = 'Guardar incidència';
+    }
+  }
+  mostraObertes();
+};
+
+function netejaFormulari() {
+  editantId = null; seguimentId = null; decisioNova = null;
+  $('descripcio').value = ''; $('maquina').value = '';
+  $('hores').value = ''; $('minuts').value = '';
+  estatSel = 'resolta'; afectaSel = 'no';
+  $('tecnic').value = tecnicVigent();
+  bandera('');
+  $('cancelar').style.display = 'none';
+  $('guardar').textContent = 'Guardar incidència';
+}
+function comencaEdicio(inc) {
+  netejaFormulari();
+  editantId = inc.id; seguimentId = inc.seguimentDe || null;
+  anarA('nova');
+  $('maquina').value = inc.maquina;
+  $('tecnic').value = inc.tecnic || '';
+  $('descripcio').value = inc.text;
+  estatSel = inc.estat; afectaSel = inc.afecta ? 'si' : 'no';
+  const m = inc.minutsAturada || 0;
+  $('hores').value = m ? Math.floor(m/60) : ''; $('minuts').value = m ? m % 60 : '';
+  marcaOpcions();
+  bandera('Editant una incidència (encara no enviada)');
+  $('cancelar').style.display = 'block';
+  $('guardar').textContent = 'Guardar canvis';
+}
+function comencaSeguiment(orig) {
+  netejaFormulari();
+  seguimentId = orig.id;
+  anarA('nova');
+  $('maquina').value = orig.maquina;
+  bandera(`↪ Seguiment de ${orig.maquina} del ${dataCurta(quan(orig))} (${ESTATS[orig.estat]})`);
+  $('cancelar').style.display = 'block';
+  $('guardar').textContent = 'Guardar seguiment';
+}
+$('cancelar').onclick = () => { netejaFormulari(); pinta(); };
+$('descripcio').addEventListener('input', actualitzaComptador);
+$('tecnic').addEventListener('change', () => { if ($('tecnic').value && !editantId) recordaTecnic($('tecnic').value); marcaTecnic(); });
+// Si l'app queda oberta durant un relleu, buida el tècnic (si no s'està editant res)
+setInterval(() => {
+  if (!editantId && $('tecnic').value && $('tecnic').value === config.tecnic && !tecnicVigent()) { $('tecnic').value = ''; marcaTecnic(); }
+}, 60000);
+
+$('guardar').onclick = async () => {
+  const maquina = $('maquina').value, text = $('descripcio').value.trim(), tecnic = $('tecnic').value;
+  if (!config.maquines.length && !editantId) return error('Primer afegeix màquines a Config.');
+  if (!config.tecnics.length && !editantId) return error('Primer afegeix tècnics a Config.');
+  if (!maquina) return error('Tria una màquina');
+  if (!tecnic) return error('Tria el tècnic');
+  if (!text) return error('Falta la descripció');
+  const afecta = afectaSel === 'si';
+  const h = parseInt($('hores').value, 10) || 0, mi = parseInt($('minuts').value, 10) || 0;
+  if (h < 0 || mi < 0 || mi > 59) return error('Revisa el temps d\'aturada');
+  const ara = new Date();
+  const limit = limitText();
+  if (text.length > limit && !(editantId && perId(editantId) && perId(editantId).text.trim() === text))
+    return error(`El text és massa llarg (${text.length} / ${limit})`);
+  if (!editantId && !seguimentId && decisioNova !== maquina) {
+    const ob = obertesDe(maquina);
+    if (ob.length) {
+      const nova = await pregunta(`${maquina} té ${ob.length} ${ob.length > 1 ? 'incidències' : 'incidència'} pendent${ob.length > 1 ? 's' : ''}.\n\nVols guardar-la com a incidència NOVA?\n\n(Si és la continuació d'una pendent, digues No i tria-la al requadre taronja.)`);
+      if (!nova) { $('avisObertes').scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+      decisioNova = maquina;
+    }
+  }
+  const dades = { maquina, tecnic, text, estat: estatSel, afecta, minutsAturada: afecta ? h * 60 + mi : 0 };
+
+  let missatge;
+  if (editantId) {
+    const inc = perId(editantId);
+    if (!inc || bloquejada(inc)) { netejaFormulari(); pinta(); return error('Aquesta incidència ja s\'ha enviat i no es pot modificar'); }
+    Object.assign(inc, dades, { editada: new Date().toISOString() });
+    missatge = 'Canvis guardats';
+  } else {
+    const nova = Object.assign({ id: Date.now().toString(36), data: ara.toISOString(), enviada:false }, dades);
+    if (seguimentId) nova.seguimentDe = seguimentId;
+    incidencies.push(nova);
+    missatge = seguimentId ? 'Seguiment guardat' : 'Incidència guardada';
+  }
+  if (escriure(K_INC, incidencies)) {
+    if (!editantId) recordaTecnic(tecnic);
+    netejaFormulari(); ok(missatge); pinta();
+  }
+};
+
+// ---------- Dictat per veu ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, escoltant = false;
+if (!SR) {
+  $('botoMic').style.display = 'none';
+  $('estatMic').textContent = 'Aquest navegador no permet dictar aquí. Fes servir el micròfon del teclat.';
+} else {
+  rec = new SR();
+  rec.lang = 'ca-ES';
+  rec.interimResults = true;
+  rec.continuous = false;
+  let base = '';
+  rec.onstart = () => { escoltant = true; base = $('descripcio').value; if (base && !/\s$/.test(base)) base += ' ';
+    $('botoMic').classList.add('escoltant'); $('botoMic').textContent = '⏹ Aturar'; $('estatMic').textContent = 'Escoltant...'; };
+  rec.onresult = e => {
+    let t = '';
+    for (let k = 0; k < e.results.length; k++) t += e.results[k][0].transcript;
+    const l = limitText(), tot = base + t;
+    if (tot.length > l) {
+      $('descripcio').value = tot.slice(0, l);
+      rec.stop();
+      error(`Límit de ${l} caràcters assolit`);
+    } else $('descripcio').value = tot;
+    actualitzaComptador();
+  };
+  rec.onerror = e => { $('estatMic').textContent = e.error === 'not-allowed'
+      ? 'Permís de micròfon denegat. Revisa els permisos del navegador.'
+      : (e.error === 'network' ? 'Cal connexió a internet per dictar.' : 'Error de dictat: ' + e.error); };
+  rec.onend = () => { escoltant = false; $('botoMic').classList.remove('escoltant'); $('botoMic').textContent = '🎤 Dictar';
+    if ($('estatMic').textContent === 'Escoltant...') $('estatMic').textContent = 'Toca un altre cop per continuar dictant.'; };
+  $('botoMic').onclick = () => {
+    if (escoltant) { rec.stop(); return; }
+    try { rec.start(); } catch (e) { $('estatMic').textContent = 'No s\'ha pogut iniciar el dictat.'; }
+  };
+}
+
+// ---------- Text d'una incidència per al correu ----------
+function liniaCorreu(i) {
+  const o = i.seguimentDe && perId(i.seguimentDe);
+  const linia2 = [ESTATS[i.estat].toUpperCase()];
+  linia2.push(i.afecta ? 'AFECTA PRODUCCIÓ' + (i.minutsAturada ? ' (' + tempsText(i.minutsAturada) + ')' : '') : 'No afecta producció');
+  return `■ ${i.maquina} — ${dataText(quan(i))}${i.tecnic ? ' — ' + i.tecnic : ''}\n` +
+    (registradaTard(i) ? `(registrada ${dataText(i.data)})\n` : '') +
+    (i.avisada ? `(ja avisat el ${dataText(i.dataAvis)})\n` : '') +
+    (o ? `↪ Seguiment de la incidència del ${dataText(quan(o))}\n` : '') +
+    `${linia2.join(' · ')}\n${i.text}`;
+}
+
+// ---------- Enviar resum ----------
+$('enviarResum').onclick = async () => {
+  const pendents = delResum().sort(perHora);
+  const tall = tallResum();
+  if (!pendents.length) return incidencies.some(i => !i.enviada)
+    ? avisa(`Les incidències pendents són posteriors a les ${horaCurta(tall)}: aniran al resum de demà. Si cal, fes un "Enviament extra".`)
+    : avisa('No hi ha res a enviar');
+  if (!config.correu) return error('Falta el correu de l\'encarregat (Config. → opcions protegides)');
+  const avui = new Date().toLocaleDateString('ca-ES');
+  const assumpte = `Incidències ${config.seccio || ''} - ${avui}`.replace(/\s+/g, ' ');
+  const ambAfectacio = pendents.filter(i => i.afecta);
+  const totalMin = ambAfectacio.reduce((s, i) => s + (i.minutsAturada || 0), 0);
+  const cap = `Resum d'incidències${config.seccio ? ' - ' + config.seccio : ''} fins a les ${horaCurta(tall)} del ${tall.toLocaleDateString('ca-ES')}\n` +
+    `Total: ${pendents.length}` +
+    ` · Afecten producció: ${ambAfectacio.length}${totalMin ? ' (' + tempsText(totalMin) + ' d\'aturada)' : ''}` +
+    ` · No resoltes: ${pendents.filter(i => i.estat !== 'resolta').length}\n\n`;
+  const cos = cap + pendents.map(liniaCorreu).join('\n\n');
+  location.href = `mailto:${encodeURIComponent(config.correu)}?subject=${encodeURIComponent(assumpte)}&body=${encodeURIComponent(cos)}`;
+  setTimeout(async () => {
+    if (await pregunta(`Has enviat el correu?\nSi dius que sí, aquestes ${pendents.length} incidències passaran a "Enviada" i ja no es podran modificar.`)) {
+      const ara = new Date().toISOString();
+      pendents.forEach(p => { p.enviada = true; p.dataEnviament = ara; });
+      escriure(K_INC, incidencies); pinta();
+      descarrega('copia');   // còpia de seguretat automàtica
+      ok('Marcades com enviades. Còpia de seguretat desada a Descàrregues');
+    }
+  }, 1500);
+};
+
+// ---------- Enviament extra ----------
+$('enviamentExtra').onclick = () => {
+  const cands = incidencies.filter(i => !i.enviada && !i.avisada).sort(perHora).reverse();
+  if (!cands.length) return avisa('No hi ha incidències per enviar');
+  if (!config.correu) return error('Falta el correu de l\'encarregat (Config. → opcions protegides)');
+  $('modalExtra').querySelector('small').textContent = `Tria les incidències que vols enviar ara a l'encarregat. Sortiran igualment al resum de les ${config.hora} amb la marca "ja avisat".`;
+  $('llistaExtra').innerHTML = cands.map(i => `<label class="extraItem">
+      <input type="checkbox" value="${i.id}">
+      <span><b>${esc(i.maquina)}</b> · ${dataCurta(quan(i))} · ${esc(i.tecnic || '')}<br><span class="t">${esc(i.text.length > 120 ? i.text.slice(0, 120) + '…' : i.text)}</span></span>
+    </label>`).join('');
+  const compta = () => { const n = $('llistaExtra').querySelectorAll('input:checked').length; $('extraSi').textContent = n ? `Enviar (${n})` : 'Enviar'; };
+  $('llistaExtra').onchange = compta; compta();
+  $('modalExtra').style.display = 'flex';
+};
+$('extraNo').onclick = () => { $('modalExtra').style.display = 'none'; };
+$('extraSi').onclick = () => {
+  const ids = [...$('llistaExtra').querySelectorAll('input:checked')].map(x => x.value);
+  if (!ids.length) return error('Marca almenys una incidència');
+  $('modalExtra').style.display = 'none';
+  const sel = ids.map(perId).filter(Boolean).sort(perHora);
+  const assumpte = `Incidències ${config.seccio || ''} - ${new Date().toLocaleDateString('ca-ES')} (enviament extra)`.replace(/\s+/g, ' ');
+  const cos = `Enviament extra${config.seccio ? ' - ' + config.seccio : ''} (${sel.length})\n` +
+    `Aquestes incidències també sortiran al resum de les ${config.hora}.\n\n` + sel.map(liniaCorreu).join('\n\n');
+  location.href = `mailto:${encodeURIComponent(config.correu)}?subject=${encodeURIComponent(assumpte)}&body=${encodeURIComponent(cos)}`;
+  setTimeout(async () => {
+    if (await pregunta(`Has enviat el correu extra?\nSi dius que sí, aquestes ${sel.length} incidències quedaran com a "Avisada" i ja no es podran modificar.`)) {
+      const ara = new Date().toISOString();
+      sel.forEach(i => { i.avisada = true; i.dataAvis = ara; });
+      escriure(K_INC, incidencies); pinta(); ok('Enviament extra registrat');
+    }
+  }, 1500);
+};
+
+// ---------- Configuració: part lliure ----------
+const linies = t => [...new Set(t.split('\n').map(s => s.trim()).filter(Boolean))];
+$('guardarLlistes').onclick = () => {
+  config.maquines = linies($('cfgMaquines').value);
+  config.tecnics = linies($('cfgTecnics').value);
+  if (escriure(K_CFG, config)) { ok('Llistes guardades'); pinta(); }
+};
+
+// ---------- Configuració: part protegida ----------
+$('desbloquejar').onclick = async () => {
+  const r = await demanaText('Introdueix el PIN', true);
+  if (r === null) return;
+  if (typeof r === 'object' && r.oblidat) {
+    const c = await demanaText('Per recuperar l\'accés, escriu el correu de l\'encarregat complet (el que hi ha configurat).', false);
+    if (c === null) return;
+    if (!config.correu || c.trim().toLowerCase() === config.correu.toLowerCase()) {
+      desbloquejat = true; pinta(); ok('Desbloquejat. Pots posar un PIN nou.');
+    } else error('El correu no coincideix');
+    return;
+  }
+  if (r === config.pin) { desbloquejat = true; pinta(); }
+  else error('PIN incorrecte');
+};
+$('bloquejar').onclick = () => { desbloquejat = false; pinta(); };
+$('guardarProtegit').onclick = () => {
+  config.seccio = $('cfgSeccio').value.trim();
+  config.correu = $('cfgCorreu').value.trim();
+  config.hora = $('cfgHora').value || '06:00';
+  const mx = parseInt($('cfgMaxText').value, 10);
+  if (!mx || mx < 50) return error('La longitud mínima és 50 caràcters');
+  config.maxText = mx;
+  const rl = llegeixRelleus($('cfgRelleus').value);
+  if (!rl) return error('Hores de relleu no vàlides (ex: 6:00, 14:00, 21:00)');
+  config.relleus = rl;
+  const pinNou = $('cfgPin').value.trim();
+  const canviPin = pinNou !== config.pin;
+  config.pin = pinNou;
+  if (escriure(K_CFG, config)) {
+    desbloquejat = true; // segueix obert fins que surtis de Config.
+    ok(canviPin ? (pinNou ? 'Guardat. PIN nou activat: apunta\'l!' : 'Guardat. PIN desactivat') : 'Opcions guardades');
+    pinta();
+  }
+};
+
+// ---------- Còpia de seguretat ----------
+function contingutCopia() { return JSON.stringify({ config: Object.assign({}, config, { pin: undefined }), incidencies }, null, 2); }
+function nomCopia(prefix, ext) {
+  const ara = new Date(), dt = aLocal(ara).slice(0,10) + '_' + String(ara.getHours()).padStart(2,'0') + String(ara.getMinutes()).padStart(2,'0');
+  return `${prefix}_${(config.seccio || 'seccio').replace(/\s+/g,'_')}_${dt}.${ext}`;
+}
+function descarrega(prefix) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contingutCopia()], { type:'application/json' }));
+  a.download = nomCopia(prefix, 'json');
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$('compartir').onclick = async () => {
+  // Android no deixa compartir arxius .json: s'envia com a .txt (l'app el sap importar igual)
+  const fitxer = new File([contingutCopia()], nomCopia('copia', 'txt'), { type:'text/plain' });
+  const titol = `Còpia de seguretat ${config.seccio || ''} – ${new Date().toLocaleDateString('ca-ES')}`.replace(/\s+/g, ' ');
+  if (navigator.canShare && navigator.canShare({ files:[fitxer] })) {
+    try {
+      await navigator.share({ files:[fitxer], title: titol, text: titol });
+      config.ultimaCompartida = new Date().toISOString(); escriure(K_CFG, config); pinta();
+      ok('Còpia compartida');
+    } catch (e) { if (e && e.name !== 'AbortError') error('No s\'ha pogut compartir'); }
+  } else {
+    descarrega('copia');
+    avisa('Aquest navegador no permet compartir arxius. S\'ha desat a Descàrregues: adjunta-la des d\'Outlook.');
+  }
+};
+$('exportar').onclick = () => descarrega('incidencies');
+
+$('importarBoto').onclick = () => $('importar').click();
+$('importar').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let d;
+  try { d = JSON.parse(await f.text()); if (!Array.isArray(d.incidencies)) throw 0; }
+  catch (err) { return error('Fitxer no vàlid'); }
+  const n = incidencies.length, m = d.incidencies.length;
+  const secFitxer = (d.config && d.config.seccio) || '', secMobil = config.seccio || '';
+  let text = `Aquest mòbil té ${n} incidències.\nEl fitxer en té ${m}.\n\nLes ${n} actuals SE SUBSTITUIRAN per les del fitxer.`;
+  if (secFitxer && secMobil && secFitxer.toLowerCase() !== secMobil.toLowerCase())
+    text = `⚠️ ATENCIÓ: el fitxer és de la secció "${secFitxer}" i aquest mòbil és de "${secMobil}".\n\n` + text;
+  if (n) text += `\n\nAbans es descarregarà una còpia de les dades actuals.`;
+  text += `\n\nVols continuar?`;
+  if (!await pregunta(text)) return;
+  if (n) {
+    descarrega('copia_abans_importar');
+    escriure(K_COPIA, { data: new Date().toISOString(), config: Object.assign({}, config), incidencies });
+  }
+  const pin = config.pin; // el PIN del mòbil no canvia en importar
+  incidencies = normalitza(d.incidencies);
+  if (d.config) config = Object.assign({ seccio:'', correu:'', maquines:[], tecnics:[], tecnic:'', hora:'06:00' }, d.config);
+  if (!Array.isArray(config.tecnics)) config.tecnics = [];
+  config.pin = pin;
+  escriure(K_INC, incidencies); escriure(K_CFG, config);
+  desbloquejat = true; pinta(); ok(`Importades ${m} incidències`);
+};
+$('recuperar').onclick = async () => {
+  const c = llegir(K_COPIA, null); if (!c) return;
+  if (!await pregunta(`Recuperar les ${c.incidencies.length} incidències que hi havia abans de la importació del ${dataText(c.data)}?\n\nLes dades actuals se substituiran.`)) return;
+  const pin = config.pin;
+  incidencies = normalitza(c.incidencies);
+  config = Object.assign({}, c.config, { pin });
+  escriure(K_INC, incidencies); escriure(K_CFG, config);
+  try { localStorage.removeItem(K_COPIA); } catch (e) {}
+  pinta(); ok('Dades recuperades');
+};
+
+netejaFormulari();
+pinta();
+
+// ---------- Funcionar sense servidor ----------
+$('versio').textContent = 'Versió ' + VERSIO;
+if ('serviceWorker' in navigator) {
+  const teniaControl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => { try { reg.update(); } catch (e) {} }).catch(() => {});
+  // Quan s'instal·la una versió nova, avisa (no la primera vegada)
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (teniaControl) $('actualitza').style.display = 'block';
+  });
+}
+$('actualitzaAra').onclick = () => location.reload();
+</script>
+</body>
+</html>
