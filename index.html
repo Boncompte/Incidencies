@@ -268,7 +268,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '7';
+const VERSIO = '8';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -675,8 +675,21 @@ $('guardar').onclick = async () => {
 };
 
 // ---------- Dictat per veu ----------
+// El reconeixement de veu d'alguns mòbils (p. ex. Samsung) s'atura a cada pausa.
+// Mentre l'usuari no toqui "Aturar", el tornem a engegar automàticament.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, escoltant = false;
+const SILENCI_MAX = 20000;  // s'atura sol després de 20 s sense parlar
+let rec = null, escoltant = false, volEscoltar = false, ultimaVeu = 0, reinicis = [];
+function botoMic(actiu) {
+  $('botoMic').classList.toggle('escoltant', actiu);
+  $('botoMic').textContent = actiu ? '⏹ Aturar' : '🎤 Dictar';
+}
+function aturaDictat(msg) {
+  volEscoltar = false;
+  try { rec && rec.stop(); } catch (e) {}
+  botoMic(false);
+  if (msg !== undefined) $('estatMic').textContent = msg;
+}
 if (!SR) {
   $('botoMic').style.display = 'none';
   $('estatMic').textContent = 'Aquest navegador no permet dictar aquí. Fes servir el micròfon del teclat.';
@@ -686,28 +699,56 @@ if (!SR) {
   rec.interimResults = true;
   rec.continuous = false;
   let base = '';
-  rec.onstart = () => { escoltant = true; base = $('descripcio').value; if (base && !/\s$/.test(base)) base += ' ';
-    $('botoMic').classList.add('escoltant'); $('botoMic').textContent = '⏹ Aturar'; $('estatMic').textContent = 'Escoltant...'; };
+  rec.onstart = () => {
+    escoltant = true;
+    base = $('descripcio').value; if (base && !/\s$/.test(base)) base += ' ';
+    botoMic(true);
+    $('estatMic').textContent = 'Escoltant… Toca "Aturar" quan acabis.';
+  };
   rec.onresult = e => {
+    ultimaVeu = Date.now();
     let t = '';
     for (let k = 0; k < e.results.length; k++) t += e.results[k][0].transcript;
     const l = limitText(), tot = base + t;
     if (tot.length > l) {
       $('descripcio').value = tot.slice(0, l);
-      rec.stop();
+      aturaDictat(`Límit de ${l} caràcters assolit.`);
       error(`Límit de ${l} caràcters assolit`);
     } else $('descripcio').value = tot;
     actualitzaComptador();
   };
-  rec.onerror = e => { $('estatMic').textContent = e.error === 'not-allowed'
-      ? 'Permís de micròfon denegat. Revisa els permisos del navegador.'
-      : (e.error === 'network' ? 'Cal connexió a internet per dictar.' : 'Error de dictat: ' + e.error); };
-  rec.onend = () => { escoltant = false; $('botoMic').classList.remove('escoltant'); $('botoMic').textContent = '🎤 Dictar';
-    if ($('estatMic').textContent === 'Escoltant...') $('estatMic').textContent = 'Toca un altre cop per continuar dictant.'; };
-  $('botoMic').onclick = () => {
-    if (escoltant) { rec.stop(); return; }
-    try { rec.start(); } catch (e) { $('estatMic').textContent = 'No s\'ha pogut iniciar el dictat.'; }
+  rec.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;  // pausa normal: es reengega a onend
+    const msg = e.error === 'not-allowed' ? 'Permís de micròfon denegat. Revisa els permisos del navegador.'
+      : e.error === 'network' ? 'Cal connexió a internet per dictar.'
+      : e.error === 'audio-capture' ? 'No es troba el micròfon.'
+      : 'Error de dictat: ' + e.error;
+    aturaDictat(msg);
   };
+  rec.onend = () => {
+    escoltant = false;
+    if (!volEscoltar) { botoMic(false); return; }
+    // Massa estona en silenci: s'atura sol
+    if (Date.now() - ultimaVeu > SILENCI_MAX) return aturaDictat('Aturat per silenci. Toca "Dictar" per continuar.');
+    // Protecció: si es reengega massa sovint sense èxit, para
+    const ara = Date.now(); reinicis = reinicis.filter(t => ara - t < 3000); reinicis.push(ara);
+    if (reinicis.length > 6) return aturaDictat('El dictat s\'atura sol. Toca "Dictar" per tornar-ho a provar.');
+    setTimeout(() => {
+      if (!volEscoltar) return botoMic(false);
+      try { rec.start(); } catch (e) { aturaDictat('No s\'ha pogut continuar el dictat.'); }
+    }, 250);
+  };
+  $('botoMic').onclick = () => {
+    if (volEscoltar) { aturaDictat('Dictat aturat.'); return; }
+    if ($('descripcio').value.length >= limitText()) return error('Ja has arribat al límit de text');
+    volEscoltar = true; ultimaVeu = Date.now(); reinicis = [];
+    botoMic(true);
+    try { rec.start(); } catch (e) { aturaDictat('No s\'ha pogut iniciar el dictat.'); }
+  };
+  // Si es surt de l'app o es canvia de pestanya, para el dictat
+  document.addEventListener('visibilitychange', () => { if (document.hidden && volEscoltar) aturaDictat('Dictat aturat.'); });
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => { if (volEscoltar) aturaDictat(''); }));
+  $('guardar').addEventListener('click', () => { if (volEscoltar) aturaDictat(''); }, true);
 }
 
 // ---------- Text d'una incidència per al correu ----------
