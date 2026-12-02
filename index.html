@@ -189,14 +189,6 @@
     <textarea id="cfgTecnics" placeholder="Joan&#10;Pere&#10;Marta"></textarea>
     <button class="btn" id="guardarLlistes">Guardar llistes</button>
 
-    <label for="cfgModeDictat">Mode de dictat</label>
-    <select id="cfgModeDictat">
-      <option value="continu">Continu (micròfon obert durant les pauses)</option>
-      <option value="frases">Per frases (s'atura a cada pausa)</option>
-      <option value="reinici">Reinici automàtic (torna a engegar a cada pausa)</option>
-    </select>
-    <small>Si el dictat fa coses estranyes, prova un altre mode. El canvi és immediat.</small>
-
     <label>Còpia de seguretat</label>
     <div class="fila">
       <button class="btn sec" id="exportar">Exportar</button>
@@ -276,7 +268,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '9';
+const VERSIO = '10';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -497,7 +489,6 @@ function pinta() {
   $('cfgHora').value = config.hora;
   $('cfgPin').value = config.pin;
   $('cfgMaxText').value = limitText();
-  $('cfgModeDictat').value = modeDictat();
   $('cfgRelleus').value = relleus().join(', ');
   $('recuperar').style.display = llegir(K_COPIA, null) ? 'block' : 'none';
   const t = tallResum(), nr = delResum().length, nd = pendents.length - nr;
@@ -690,7 +681,9 @@ $('guardar').onclick = async () => {
 //  - reinici: s'atura a cada pausa però l'app el torna a engegar sola
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SILENCI_MAX = 20000;
-const modeDictat = () => ['continu', 'frases', 'reinici'].includes(config.modeDictat) ? config.modeDictat : 'continu';
+// Fix "per frases": és el que funciona bé als mòbils de l'empresa (Samsung + Chrome).
+// Els altres modes es mantenen al codi per si algun dia cal tornar-hi.
+const modeDictat = () => 'frases';
 let rec = null, volEscoltar = false, ultimaVeu = 0, reinicis = [], base = '', textFinal = '';
 function botoMic(actiu) {
   $('botoMic').classList.toggle('escoltant', actiu);
@@ -857,10 +850,6 @@ $('extraSi').onclick = () => {
 
 // ---------- Configuració: part lliure ----------
 const linies = t => [...new Set(t.split('\n').map(s => s.trim()).filter(Boolean))];
-$('cfgModeDictat').onchange = () => {
-  config.modeDictat = $('cfgModeDictat').value; escriure(K_CFG, config);
-  ok('Mode de dictat: ' + $('cfgModeDictat').selectedOptions[0].text.split(' (')[0]);
-};
 $('guardarLlistes').onclick = () => {
   config.maquines = linies($('cfgMaquines').value);
   config.tecnics = linies($('cfgTecnics').value);
