@@ -272,7 +272,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '12';
+const VERSIO = '13';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -469,7 +469,7 @@ function pinta() {
   omplirSelect($('tecnic'), config.tecnics, '— Tria el tècnic —', ed && ed.tecnic);
   omplirSelect($('filtreMaquina'), config.maquines, 'Totes les màquines');
   if (!$('tecnic').value && !editantId) $('tecnic').value = tecnicVigent();
-  marcaTecnic(); actualitzaComptador();
+  revisaTecnic(); marcaTecnic(); actualitzaComptador();
   marcaOpcions();
   mostraObertes();
 
@@ -664,10 +664,17 @@ function comencaSeguiment(orig) {
 $('cancelar').onclick = () => { netejaFormulari(); pinta(); };
 $('descripcio').addEventListener('input', actualitzaComptador);
 $('tecnic').addEventListener('change', () => { if ($('tecnic').value && !editantId) recordaTecnic($('tecnic').value); marcaTecnic(); });
-// Si l'app queda oberta durant un relleu, buida el tècnic (si no s'està editant res)
-setInterval(() => {
-  if (!editantId && $('tecnic').value && $('tecnic').value === config.tecnic && !tecnicVigent()) { $('tecnic').value = ''; marcaTecnic(); }
-}, 60000);
+// Si hi ha hagut un relleu, buida el tècnic del torn anterior (si no s'està editant res).
+// Android congela la pàgina en segon pla, així que també es revisa en tornar-hi.
+function revisaTecnic() {
+  if (!editantId && $('tecnic').value && $('tecnic').value === config.tecnic && !tecnicVigent()) {
+    $('tecnic').value = ''; marcaTecnic();
+  }
+}
+setInterval(revisaTecnic, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { revisaTecnic(); comprovaHora(); } });
+window.addEventListener('pageshow', revisaTecnic);
+window.addEventListener('focus', revisaTecnic);
 
 $('guardar').onclick = async () => {
   const maquina = $('maquina').value, text = $('descripcio').value.trim(), tecnic = $('tecnic').value;
@@ -675,6 +682,12 @@ $('guardar').onclick = async () => {
   if (!config.tecnics.length && !editantId) return error('Primer afegeix tècnics a Config.');
   if (!maquina) return error('Tria una màquina');
   if (!tecnic) return error('Tria el tècnic');
+  // Protecció final: el nom recordat és d'abans del relleu i ningú no l'ha tornat a triar
+  if (!editantId && tecnic === config.tecnic && !tecnicVigent()) {
+    $('tecnic').value = ''; marcaTecnic();
+    $('tecnic').scrollIntoView({ behavior:'smooth', block:'center' });
+    return error('Nou torn: confirma el teu nom');
+  }
   if (!text) return error('Falta la descripció');
   const afecta = afectaSel === 'si';
   const h = parseInt($('hores').value, 10) || 0, mi = parseInt($('minuts').value, 10) || 0;
