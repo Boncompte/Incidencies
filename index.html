@@ -272,7 +272,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '11';
+const VERSIO = '12';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -813,13 +813,17 @@ if (!SR) {
 }
 
 // ---------- Text d'una incidència per al correu ----------
+// Colors amb emojis (el correu només pot ser text pla):
+// 🔴 afecta producció · 🟠 pendent o cal recanvi · 🟢 resolta sense afectar producció
+const EMOJI_ESTAT = { resolta:'✅', pendent:'⏳', recanvi:'🔧' };
+const colorCorreu = i => i.afecta ? '🔴' : i.estat !== 'resolta' ? '🟠' : '🟢';
 function liniaCorreu(i) {
   const o = i.seguimentDe && perId(i.seguimentDe);
-  const linia2 = [ESTATS[i.estat].toUpperCase()];
-  linia2.push(i.afecta ? 'AFECTA PRODUCCIÓ' + (i.minutsAturada ? ' (' + tempsText(i.minutsAturada) + ')' : '') : 'No afecta producció');
-  return `■ ${codi(i)} · ${i.maquina} — ${dataText(quan(i))}${i.tecnic ? ' — ' + i.tecnic : ''}\n` +
+  const linia2 = [`${EMOJI_ESTAT[i.estat]} ${ESTATS[i.estat]}`];
+  linia2.push(i.afecta ? '⏱️ AFECTA PRODUCCIÓ' + (i.minutsAturada ? ' (' + tempsText(i.minutsAturada) + ')' : '') : 'No afecta producció');
+  return `${colorCorreu(i)} ${codi(i)} · ${i.maquina} — ${dataText(quan(i))}${i.tecnic ? ' — ' + i.tecnic : ''}\n` +
     (registradaTard(i) ? `(registrada ${dataText(i.data)})\n` : '') +
-    (i.avisada ? `(ja avisat el ${dataText(i.dataAvis)})\n` : '') +
+    (i.avisada ? `📣 Ja avisat el ${dataText(i.dataAvis)}\n` : '') +
     (o ? `↪ Seguiment de ${codi(o)} (${dataText(quan(o))})\n` : '') +
     `${linia2.join(' · ')}\n${i.text}`;
 }
@@ -836,10 +840,12 @@ $('enviarResum').onclick = async () => {
   const assumpte = `Incidències ${config.seccio || ''} - ${avui}`.replace(/\s+/g, ' ');
   const ambAfectacio = pendents.filter(i => i.afecta);
   const totalMin = ambAfectacio.reduce((s, i) => s + (i.minutsAturada || 0), 0);
-  const cap = `Resum d'incidències${config.seccio ? ' - ' + config.seccio : ''} fins a les ${horaCurta(tall)} del ${tall.toLocaleDateString('ca-ES')}\n` +
-    `Total: ${pendents.length}` +
-    ` · Afecten producció: ${ambAfectacio.length}${totalMin ? ' (' + tempsText(totalMin) + ' d\'aturada)' : ''}` +
-    ` · No resoltes: ${pendents.filter(i => i.estat !== 'resolta').length}\n\n`;
+  const cap = `📋 Resum d'incidències${config.seccio ? ' - ' + config.seccio : ''} fins a les ${horaCurta(tall)} del ${tall.toLocaleDateString('ca-ES')}\n\n` +
+    `Total: ${pendents.length}\n` +
+    `🔴 Afecten producció: ${ambAfectacio.length}${totalMin ? ' (' + tempsText(totalMin) + ' d\'aturada)' : ''}\n` +
+    `🟠 No resoltes: ${pendents.filter(i => i.estat !== 'resolta').length}\n` +
+    `🟢 Resoltes sense afectar producció: ${pendents.filter(i => !i.afecta && i.estat === 'resolta').length}\n\n` +
+    `────────────\n\n`;
   const cos = cap + pendents.map(liniaCorreu).join('\n\n');
   location.href = `mailto:${encodeURIComponent(config.correu)}?subject=${encodeURIComponent(assumpte)}&body=${encodeURIComponent(cos)}`;
   setTimeout(async () => {
@@ -874,7 +880,7 @@ $('extraSi').onclick = () => {
   $('modalExtra').style.display = 'none';
   const sel = ids.map(perId).filter(Boolean).sort(perHora);
   const assumpte = `Incidències ${config.seccio || ''} - ${new Date().toLocaleDateString('ca-ES')} (enviament extra)`.replace(/\s+/g, ' ');
-  const cos = `Enviament extra${config.seccio ? ' - ' + config.seccio : ''} (${sel.length})\n` +
+  const cos = `⚡ Enviament extra${config.seccio ? ' - ' + config.seccio : ''} (${sel.length})\n` +
     `Aquestes incidències també sortiran al resum de les ${config.hora}.\n\n` + sel.map(liniaCorreu).join('\n\n');
   location.href = `mailto:${encodeURIComponent(config.correu)}?subject=${encodeURIComponent(assumpte)}&body=${encodeURIComponent(cos)}`;
   setTimeout(async () => {
