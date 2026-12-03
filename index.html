@@ -36,6 +36,7 @@
   .targeta { border:1px solid var(--vora); border-radius:8px; padding:12px; margin-bottom:10px; }
   .targeta.afecta { border-left:5px solid var(--vermell); }
   .targeta .cap { display:flex; justify-content:space-between; gap:8px; font-size:14px; color:#475467; margin-bottom:6px; }
+  .codi { background:#eef2f8; color:var(--blau); border:1px solid #c9d6ea; border-radius:6px; padding:2px 7px; font-size:13px; font-weight:700; font-family:ui-monospace, monospace; margin-right:4px; }
   .targeta .maq { font-weight:700; color:var(--text); font-size:16px; }
   .targeta .text { white-space:pre-wrap; margin-top:6px; }
   .targeta .seg { font-size:14px; color:var(--blau); margin-bottom:6px; }
@@ -176,7 +177,7 @@
         <option value="afecta">Afecten producció</option>
       </select>
     </div>
-    <input id="cerca" placeholder="Cerca text..." style="margin-top:10px">
+    <input id="cerca" placeholder="Cerca text o número (ex: 000011)..." style="margin-top:10px">
     <div id="llistaHistoric" style="margin-top:12px"></div>
   </section>
 
@@ -208,6 +209,9 @@
         <div class="avis" id="senseP" style="display:none">No hi ha PIN configurat: aquestes opcions estan obertes a tothom. Recomanem posar-ne un.</div>
         <label for="cfgSeccio">Nom de la secció</label>
         <input id="cfgSeccio" placeholder="Ex: BOTELLA UHT">
+        <label for="cfgPrefix">Prefix de numeració</label>
+        <input id="cfgPrefix" placeholder="Ex: UHT" maxlength="10" autocapitalize="characters">
+        <small>Les incidències es numeren així: UHT-000011. Si el canvies, només afecta les noves.</small>
         <label for="cfgCorreu">Correu de l'encarregat</label>
         <input id="cfgCorreu" type="email" placeholder="encarregat@empresa.com">
         <label for="cfgHora">Hora d'enviament del resum</label>
@@ -268,7 +272,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '10';
+const VERSIO = '11';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -315,12 +319,33 @@ function marcaTecnic() {
   $('avisTecnic').style.display = (buit && !editantId) ? 'block' : 'none';
 }
 
+// ---------- Numeració (UHT-000011) ----------
+const prefixActual = () => (typeof config !== 'undefined' && config.prefix) || 'INC';
+const codi = i => i && i.num ? `${i.prefix || prefixActual()}-${String(i.num).padStart(6, '0')}` : '';
+const maxNum = () => incidencies.reduce((m, i) => Math.max(m, i.num || 0), 0);
+function seguentNum() {
+  const n = Math.max(maxNum(), config.comptador || 0) + 1;
+  config.comptador = n; escriure(K_CFG, config);
+  return n;
+}
+// Les incidències d'abans de la numeració reben número per ordre de data.
+// No se'ls fixa prefix: mostren el prefix configurat.
+function numeraAntigues() {
+  const sense = incidencies.filter(i => !i.num);
+  if (!sense.length) return;
+  let n = Math.max(maxNum(), config.comptador || 0);
+  sense.sort((a, b) => new Date(a.dataInc || a.data) - new Date(b.dataInc || b.data)).forEach(i => { i.num = ++n; });
+  config.comptador = n;
+  escriure(K_INC, incidencies); escriure(K_CFG, config);
+}
+
 function normalitza(llista) {
   llista.forEach(i => { if (!i.estat) i.estat = 'resolta'; if (i.afecta === undefined) i.afecta = false; });
   return llista;
 }
 let incidencies = normalitza(llegir(K_INC, []));
 let config = Object.assign({ seccio:'', correu:'', maquines:[], tecnics:null, tecnic:'', hora:'06:00', pin:'' }, llegir(K_CFG, {}));
+numeraAntigues();
 if (!Array.isArray(config.tecnics)) {
   // Primera vegada amb aquesta versió: crea la llista amb els noms ja usats
   config.tecnics = [...new Set(incidencies.map(i => i.tecnic).concat(config.tecnic).filter(Boolean))];
@@ -425,10 +450,10 @@ function targeta(i) {
   if (!bloquejada(i) && !f.length) acc.push(`<button class="esborrar" data-accio="esborrar" data-id="${i.id}">Esborrar</button>`);
   if (oberta(i)) acc.push(`<button class="seguir" data-accio="seguir" data-id="${i.id}">↪ Afegir seguiment</button>`);
   return `<div class="targeta ${i.afecta ? 'afecta' : ''}">
-    <div class="cap"><span class="maq">${esc(i.maquina)}</span><span>${dataText(quan(i))}</span></div>
+    <div class="cap"><span><button class="codi" data-accio="copiar" data-id="${i.id}">${codi(i)}</button> <span class="maq">${esc(i.maquina)}</span></span><span>${dataText(quan(i))}</span></div>
     ${registradaTard(i) ? `<div class="tard">registrada ${dataCurta(i.data)}</div>` : ''}
     ${!i.enviada && new Date(quan(i)) >= tallResum() ? `<div class="tard">per al resum de demà</div>` : ''}
-    ${o ? `<div class="seg">↪ Seguiment de ${esc(o.maquina)} del ${dataCurta(quan(o))}</div>` : ''}
+    ${o ? `<div class="seg">↪ Seguiment de ${codi(o)} (${esc(o.maquina)}, ${dataCurta(quan(o))})</div>` : ''}
     <div class="cap"><span>${esc(i.tecnic || '')}</span>${i.editada ? `<span>editada ${dataCurta(i.editada)}</span>` : ''}</div>
     <div class="etiquetes">${etiq.join('')}</div>
     <div class="text">${esc(i.text)}</div>
@@ -457,7 +482,7 @@ function pinta() {
   const filtrades = incidencies.filter(i =>
     (!fm || i.maquina === fm) &&
     (!fe || (fe === 'afecta' ? i.afecta : fe === 'oberta' ? oberta(i) : i.estat === fe)) &&
-    (!q || (i.text + ' ' + i.maquina + ' ' + (i.tecnic||'')).toLowerCase().includes(q)));
+    (!q || (i.text + ' ' + i.maquina + ' ' + (i.tecnic||'') + ' ' + codi(i)).toLowerCase().includes(q)));
   if (filtrades.length || !incidencies.length) {
     $('llistaHistoric').innerHTML = llistaHTML(filtrades, 'Encara no hi ha incidències.');
   } else {
@@ -485,6 +510,7 @@ function pinta() {
   $('senseP').style.display = config.pin ? 'none' : 'block';
   $('bloquejar').style.display = config.pin ? 'block' : 'none';
   $('cfgSeccio').value = config.seccio;
+  $('cfgPrefix').value = config.prefix || '';
   $('cfgCorreu').value = config.correu;
   $('cfgHora').value = config.hora;
   $('cfgPin').value = config.pin;
@@ -541,10 +567,21 @@ document.querySelector('main').addEventListener('click', async e => {
   } else if (b.dataset.accio === 'editar') {
     if (bloquejada(inc)) return error('Una incidència enviada no es pot modificar');
     comencaEdicio(inc);
+  } else if (b.dataset.accio === 'copiar') {
+    copia(codi(inc));
   } else if (b.dataset.accio === 'seguir') {
     comencaSeguiment(inc);
   }
 });
+
+async function copia(text) {
+  try { await navigator.clipboard.writeText(text); ok('Copiat: ' + text); }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); ok('Copiat: ' + text); } catch (e2) { avisa(text); }
+    t.remove();
+  }
+}
 
 // ---------- Formulari ----------
 let editantId = null, seguimentId = null, decisioNova = null;
@@ -558,7 +595,7 @@ function mostraObertes() {
   if (!ob.length) { caixa.style.display = 'none'; caixa.innerHTML = ''; return; }
   caixa.innerHTML = `<div class="tit">⚠️ ${esc(maq)} té ${ob.length} ${ob.length > 1 ? 'incidències' : 'incidència'} pendent${ob.length > 1 ? 's' : ''}:</div>` +
     ob.slice().reverse().map(i => `<div class="item">
-      <b>${ESTATS[i.estat]}</b> · ${dataCurta(quan(i))}${i.tecnic ? ' · ' + esc(i.tecnic) : ''}
+      <b>${codi(i)}</b> · ${ESTATS[i.estat]} · ${dataCurta(quan(i))}${i.tecnic ? ' · ' + esc(i.tecnic) : ''}
       <div class="txt">${esc(i.text)}</div>
       <button data-seg="${i.id}">És aquesta: fer-ne el seguiment</button>
     </div>`).join('') +
@@ -573,7 +610,7 @@ $('avisObertes').addEventListener('click', e => {
 function convertirASeguiment(orig) {
   // Manté el que ja s'hagi escrit o dictat
   seguimentId = orig.id;
-  bandera(`↪ Seguiment de ${orig.maquina} del ${dataCurta(quan(orig))} (${ESTATS[orig.estat]})`);
+  bandera(`↪ Seguiment de ${codi(orig)} · ${orig.maquina} (${ESTATS[orig.estat]})`);
   $('cancelar').style.display = 'block';
   $('guardar').textContent = 'Guardar seguiment';
   mostraObertes();
@@ -620,7 +657,7 @@ function comencaSeguiment(orig) {
   seguimentId = orig.id;
   anarA('nova');
   $('maquina').value = orig.maquina;
-  bandera(`↪ Seguiment de ${orig.maquina} del ${dataCurta(quan(orig))} (${ESTATS[orig.estat]})`);
+  bandera(`↪ Seguiment de ${codi(orig)} · ${orig.maquina} (${ESTATS[orig.estat]})`);
   $('cancelar').style.display = 'block';
   $('guardar').textContent = 'Guardar seguiment';
 }
@@ -663,10 +700,11 @@ $('guardar').onclick = async () => {
     Object.assign(inc, dades, { editada: new Date().toISOString() });
     missatge = 'Canvis guardats';
   } else {
-    const nova = Object.assign({ id: Date.now().toString(36), data: ara.toISOString(), enviada:false }, dades);
+    const nova = Object.assign({ id: Date.now().toString(36), data: ara.toISOString(), enviada:false,
+      num: seguentNum(), prefix: config.prefix || '' }, dades);
     if (seguimentId) nova.seguimentDe = seguimentId;
     incidencies.push(nova);
-    missatge = seguimentId ? 'Seguiment guardat' : 'Incidència guardada';
+    missatge = (seguimentId ? 'Seguiment guardat: ' : 'Incidència guardada: ') + codi(nova);
   }
   if (escriure(K_INC, incidencies)) {
     if (!editantId) recordaTecnic(tecnic);
@@ -779,10 +817,10 @@ function liniaCorreu(i) {
   const o = i.seguimentDe && perId(i.seguimentDe);
   const linia2 = [ESTATS[i.estat].toUpperCase()];
   linia2.push(i.afecta ? 'AFECTA PRODUCCIÓ' + (i.minutsAturada ? ' (' + tempsText(i.minutsAturada) + ')' : '') : 'No afecta producció');
-  return `■ ${i.maquina} — ${dataText(quan(i))}${i.tecnic ? ' — ' + i.tecnic : ''}\n` +
+  return `■ ${codi(i)} · ${i.maquina} — ${dataText(quan(i))}${i.tecnic ? ' — ' + i.tecnic : ''}\n` +
     (registradaTard(i) ? `(registrada ${dataText(i.data)})\n` : '') +
     (i.avisada ? `(ja avisat el ${dataText(i.dataAvis)})\n` : '') +
-    (o ? `↪ Seguiment de la incidència del ${dataText(quan(o))}\n` : '') +
+    (o ? `↪ Seguiment de ${codi(o)} (${dataText(quan(o))})\n` : '') +
     `${linia2.join(' · ')}\n${i.text}`;
 }
 
@@ -823,7 +861,7 @@ $('enviamentExtra').onclick = () => {
   $('modalExtra').querySelector('small').textContent = `Tria les incidències que vols enviar ara a l'encarregat. Sortiran igualment al resum de les ${config.hora} amb la marca "ja avisat".`;
   $('llistaExtra').innerHTML = cands.map(i => `<label class="extraItem">
       <input type="checkbox" value="${i.id}">
-      <span><b>${esc(i.maquina)}</b> · ${dataCurta(quan(i))} · ${esc(i.tecnic || '')}<br><span class="t">${esc(i.text.length > 120 ? i.text.slice(0, 120) + '…' : i.text)}</span></span>
+      <span><b>${codi(i)} · ${esc(i.maquina)}</b> · ${dataCurta(quan(i))} · ${esc(i.tecnic || '')}<br><span class="t">${esc(i.text.length > 120 ? i.text.slice(0, 120) + '…' : i.text)}</span></span>
     </label>`).join('');
   const compta = () => { const n = $('llistaExtra').querySelectorAll('input:checked').length; $('extraSi').textContent = n ? `Enviar (${n})` : 'Enviar'; };
   $('llistaExtra').onchange = compta; compta();
@@ -874,6 +912,9 @@ $('desbloquejar').onclick = async () => {
 $('bloquejar').onclick = () => { desbloquejat = false; pinta(); };
 $('guardarProtegit').onclick = () => {
   config.seccio = $('cfgSeccio').value.trim();
+  const px = $('cfgPrefix').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!px) return error('Posa un prefix de numeració (ex: UHT)');
+  config.prefix = px;
   config.correu = $('cfgCorreu').value.trim();
   config.hora = $('cfgHora').value || '06:00';
   const mx = parseInt($('cfgMaxText').value, 10);
@@ -944,6 +985,7 @@ $('importar').onchange = async e => {
   if (d.config) config = Object.assign({ seccio:'', correu:'', maquines:[], tecnics:[], tecnic:'', hora:'06:00' }, d.config);
   if (!Array.isArray(config.tecnics)) config.tecnics = [];
   config.pin = pin;
+  numeraAntigues();
   escriure(K_INC, incidencies); escriure(K_CFG, config);
   desbloquejat = true; pinta(); ok(`Importades ${m} incidències`);
 };
