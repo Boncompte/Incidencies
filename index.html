@@ -196,6 +196,7 @@
       <button class="btn sec" id="compartir">Compartir còpia</button>
     </div>
     <small id="ultimaCompartida"></small>
+    <div id="estatPersistencia" class="avis" style="display:none"></div>
     <div class="avis">Les dades es guarden només en aquest mòbil. Cada vegada que s'envia el resum es desa una còpia a Descàrregues, però si el mòbil es perd, es perd també la còpia. Un cop per setmana, feu "Compartir còpia" i envieu-la al correu de la secció.</div>
 
     <!-- Part protegida -->
@@ -272,7 +273,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '13';
+const VERSIO = '14';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -1024,6 +1025,27 @@ pinta();
 
 // ---------- Funcionar sense servidor ----------
 $('versio').textContent = 'Versió ' + VERSIO;
+
+// ---------- Protecció de les dades ----------
+// Demana al navegador que no esborri les dades encara que el mòbil es quedi sense espai.
+// El navegador decideix si ho concedeix; el resultat es mostra a Config.
+async function protegeixDades() {
+  const caixa = $('estatPersistencia');
+  try {
+    if (!navigator.storage || !navigator.storage.persist) throw 0;
+    let ok = await navigator.storage.persisted();
+    if (!ok) ok = await navigator.storage.persist();
+    caixa.style.display = 'block';
+    caixa.style.background = ok ? '#e8f5e9' : '#fff8e1';
+    caixa.textContent = ok
+      ? '🔒 Dades protegides: el navegador no les esborrarà encara que el mòbil es quedi sense espai.'
+      : '⚠️ Dades no protegides: si el mòbil es queda sense espai, el navegador podria esborrar-les. Feu còpies de seguretat sovint.';
+  } catch (e) {
+    caixa.style.display = 'block'; caixa.style.background = '#fff8e1';
+    caixa.textContent = '⚠️ Aquest navegador no permet protegir les dades. Feu còpies de seguretat sovint.';
+  }
+}
+protegeixDades();
 if ('serviceWorker' in navigator) {
   const teniaControl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => { try { reg.update(); } catch (e) {} }).catch(() => {});
