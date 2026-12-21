@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe d'incidències</title>
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --blau:#1f5fa8; --blau-clar:#eef2f8; --gris:#f2f4f7; --vora:#d0d5dd; --text:#1d2939; --suau:#667085;
+          --vermell:#c0392b; --verd:#1e8449; --taronja:#b9770e; --fons:#f7f8fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, "Segoe UI", sans-serif; color:var(--text); background:var(--fons); font-size:15px; }
+  header { background:var(--blau); color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  header .estat { font-size:13px; opacity:.9; }
+  .barra { display:flex; gap:8px; flex-wrap:wrap; padding:12px 24px; background:#fff; border-bottom:1px solid var(--vora); }
+  button { font:inherit; cursor:pointer; }
+  .btn { padding:9px 14px; border-radius:8px; border:1px solid var(--vora); background:#fff; color:var(--text); font-weight:600; font-size:14px; }
+  .btn:hover { background:var(--gris); }
+  .btn.prim { background:var(--blau); color:#fff; border-color:var(--blau); }
+  .btn.prim:hover { background:#1a5090; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  main { padding:20px 24px 60px; max-width:1300px; margin:0 auto; }
+  .filtres { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:18px; }
+  .filtres label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--suau); font-weight:600; }
+  .filtres select, .filtres input { padding:8px 10px; border:1px solid var(--vora); border-radius:8px; font:inherit; background:#fff; }
+  .rapids { display:flex; gap:6px; }
+  .rapids button { padding:8px 10px; border:1px solid var(--vora); background:#fff; border-radius:8px; font-size:13px; }
+  .rapids button.sel { background:var(--blau-clar); border-color:var(--blau); color:var(--blau); font-weight:600; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:20px; }
+  .tile { background:#fff; border:1px solid var(--vora); border-radius:10px; padding:14px 16px; }
+  .tile .et { font-size:12px; color:var(--suau); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .tile .val { font-size:28px; font-weight:700; margin-top:4px; }
+  .tile .sub { font-size:12px; color:var(--suau); margin-top:2px; }
+  .pestanyes { display:flex; gap:4px; border-bottom:1px solid var(--vora); margin-bottom:14px; }
+  .pestanyes button { padding:10px 16px; border:0; background:none; font-weight:600; color:var(--suau); border-bottom:3px solid transparent; }
+  .pestanyes button.actiu { color:var(--blau); border-bottom-color:var(--blau); }
+  .vista { display:none; } .vista.activa { display:block; }
+  .caixa { background:#fff; border:1px solid var(--vora); border-radius:10px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th { text-align:left; font-size:12px; color:var(--suau); font-weight:600; padding:10px 12px; border-bottom:1px solid var(--vora); background:#fafbfc; position:sticky; top:0; white-space:nowrap; }
+  td { padding:9px 12px; border-bottom:1px solid #eef0f3; vertical-align:top; }
+  tr:hover td { background:#fafbfc; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .barra-val { display:flex; align-items:center; gap:8px; min-width:220px; }
+  .barra-val .b { height:12px; border-radius:0 4px 4px 0; background:var(--blau); min-width:2px; }
+  .barra-val .t { font-variant-numeric:tabular-nums; white-space:nowrap; font-size:13px; }
+  .codi { font-family:ui-monospace, Consolas, monospace; font-weight:700; color:var(--blau); white-space:nowrap; }
+  .et-estat { font-size:12px; padding:2px 8px; border-radius:10px; white-space:nowrap; }
+  .e-resolta { background:#e8f5e9; color:var(--verd); } .e-pendent { background:#fff4e0; color:var(--taronja); } .e-recanvi { background:#fdecea; color:var(--vermell); }
+  .afecta { color:var(--vermell); font-weight:600; white-space:nowrap; }
+  .text { max-width:520px; white-space:pre-wrap; }
+  .buit { padding:30px; text-align:center; color:var(--suau); }
+  .cerca { padding:8px 10px; border:1px solid var(--vora); border-radius:8px; font:inherit; width:320px; max-width:100%; margin-bottom:10px; }
+  .nota { font-size:13px; color:var(--suau); margin:8px 2px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; padding:20px; z-index:10; }
+  .modal .c { background:#fff; border-radius:12px; padding:20px; width:100%; max-width:720px; }
+  .modal textarea { width:100%; height:280px; font-family:ui-monospace, Consolas, monospace; font-size:12px; padding:10px; border:1px solid var(--vora); border-radius:8px; }
+  .modal .peu { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  .missatge { position:fixed; right:20px; bottom:20px; max-width:420px; padding:14px 16px; border-radius:10px; background:#1d2939; color:#fff; display:none; z-index:20; white-space:pre-line; box-shadow:0 8px 30px rgba(0,0,0,.25); }
+  .missatge.ok { background:var(--verd); } .missatge.error { background:var(--vermell); }
+  .benvinguda { background:#fff; border:1px solid var(--vora); border-radius:10px; padding:24px; line-height:1.6; }
+  .benvinguda h2 { margin-top:0; font-size:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 Informe d'incidències de manteniment</h1>
+  <span class="estat" id="estatDades"></span>
+</header>
+
+<div class="barra">
+  <button class="btn prim" id="bEnganxar">📋 Enganxar correu</button>
+  <button class="btn" id="bObrir">📂 Obrir arxius</button>
+  <button class="btn" id="bCarpeta">📁 Connectar carpeta</button>
+  <button class="btn" id="bActualitzar" style="display:none">🔄 Actualitzar des de la carpeta</button>
+  <span style="flex:1"></span>
+  <button class="btn" id="bDesar">💾 Desar arxiu mestre</button>
+  <button class="btn prim" id="bExcel">⬇️ Descarregar Excel</button>
+  <input type="file" id="fitxers" multiple accept=".txt,.json,.html,.htm,.eml" style="display:none">
+</div>
+
+<main>
+  <div id="benvinguda" class="benvinguda" style="display:none">
+    <h2>Encara no hi ha dades</h2>
+    Per començar, fes servir una d'aquestes opcions:
+    <ul>
+      <li><b>📋 Enganxar correu:</b> obre a l'Outlook el resum diari d'una secció, selecciona'l tot (Ctrl+A), copia'l (Ctrl+C) i enganxa'l aquí.
+        El primer resum després d'actualitzar l'app porta totes les dades.</li>
+      <li><b>📂 Obrir arxius:</b> arxius de còpia de seguretat del mòbil (.txt o .json) o un arxiu mestre desat abans.</li>
+      <li><b>📁 Connectar carpeta:</b> la carpeta on Power Automate desa els correus. Després, només cal clicar "Actualitzar".</li>
+    </ul>
+    Les dades es guarden en aquest ordinador i no es pugen enlloc. De tant en tant, fes "Desar arxiu mestre".
+  </div>
+
+  <div id="contingut">
+    <div class="filtres">
+      <label>Secció <select id="fSeccio"></select></label>
+      <label>Des de <input type="date" id="fDes"></label>
+      <label>Fins a <input type="date" id="fFins"></label>
+      <div class="rapids" id="rapids">
+        <button data-r="30">Últims 30 dies</button>
+        <button data-r="mes">Aquest mes</button>
+        <button data-r="any">Aquest any</button>
+        <button data-r="tot" class="sel">Tot</button>
+      </div>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="pestanyes" id="pestanyes">
+      <button data-v="maquina" class="actiu">Per màquina</button>
+      <button data-v="mes">Per mes</button>
+      <button data-v="obertes">Obertes ara</button>
+      <button data-v="llistat">Totes les incidències</button>
+    </div>
+
+    <section id="v-maquina" class="vista activa"><div class="caixa" id="tMaquina"></div>
+      <p class="nota">Ordenat per temps d'aturada. Les incidències sense aturada compten al total però no a la barra.</p></section>
+    <section id="v-mes" class="vista"><div class="caixa" id="tMes"></div></section>
+    <section id="v-obertes" class="vista"><div class="caixa" id="tObertes"></div>
+      <p class="nota">Incidències en estat Pendent o Cal recanvi sense cap seguiment posterior. No depenen del filtre de dates.</p></section>
+    <section id="v-llistat" class="vista"><input class="cerca" id="cerca" placeholder="Cerca text, màquina, tècnic o número..."><div class="caixa" id="tLlistat"></div></section>
+  </div>
+</main>
+
+<div class="modal" id="mEnganxar">
+  <div class="c">
+    <h3 style="margin-top:0">Enganxar correu</h3>
+    <p class="nota" style="margin-top:0">Obre el resum a l'Outlook, selecciona'l tot (Ctrl+A), copia'l (Ctrl+C) i enganxa'l aquí (Ctrl+V). Pots enganxar-ne diversos alhora.</p>
+    <textarea id="txtEnganxar" placeholder="Enganxa aquí el correu sencer..."></textarea>
+    <div class="peu">
+      <button class="btn" id="bCancelar">Cancel·lar</button>
+      <button class="btn prim" id="bAfegir">Afegir les dades</button>
+    </div>
+  </div>
+</div>
+<div class="missatge" id="missatge"></div>
+
+<script src="xlsx.mini.min.js"></script>
+<script>
+// =====================================================================
+//  Dades: es guarden en aquest navegador (IndexedDB) i a l'arxiu mestre.
+//  dades.inc  -> { "UHT|id": incidència, ... }   (clau: prefix + id intern)
+//  dades.sec  -> { "UHT": { nom, ultimaT, maquines } }
+// =====================================================================
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
+let dades = { v:1, inc:{}, sec:{}, llegits:{} };
+
+// ---------- IndexedDB (petit magatzem clau-valor) ----------
+function bd() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('informe-incidencies', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function bdGet(k) { const d = await bd(); return new Promise((res, rej) => { const t = d.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); }); }
+async function bdSet(k, v) { const d = await bd(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+const desaLocal = () => bdSet('dades', dades);
+
+// ---------- Utilitats ----------
+function avisa(t, tipus) {
+  const m = $('missatge'); m.textContent = t; m.className = 'missatge ' + (tipus || ''); m.style.display = 'block';
+  clearTimeout(avisa._t); avisa._t = setTimeout(() => m.style.display = 'none', tipus === 'error' ? 8000 : 5000);
+}
+const quan = i => new Date(i.dataInc || i.data);
+const modDe = i => i.mod || i.editada || i.dataAvis || i.data || '';
+const codi = i => `${i.prefix || i._p}-${String(i.num || 0).padStart(6, '0')}`;
+const dataCurta = d => d.toLocaleDateString('ca-ES', { day:'2-digit', month:'2-digit', year:'numeric' });
+const dataHora = d => d.toLocaleString('ca-ES', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+const temps = m => { m = Math.round(m || 0); if (!m) return '—'; const h = Math.floor(m / 60), r = m % 60; return ((h ? h + ' h ' : '') + (r ? r + ' min' : '')).trim(); };
+const hores = m => Math.round((m || 0) / 6) / 10;   // minuts -> hores amb un decimal
+function fnv1a(str) { let h = 0x811c9dc5; for (let k = 0; k < str.length; k++) { h ^= str.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
+function deBase64(b64) { const bin = atob(b64); const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k); return new TextDecoder().decode(bytes); }
+
+// ---------- Lectura de dades ----------
+// Accepta: text de correus (amb un o diversos blocs ===INICI-DADES===), HTML de correus,
+// arxius de còpia del mòbil ({config, incidencies}) i l'arxiu mestre d'aquesta pàgina.
+function textPla(t) {
+  if (!/<[a-z!\/][^>]*>/i.test(t)) return t;
+  return t.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr)>/gi, '\n').replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/g, ' ').replace(/&#43;/g, '+').replace(/&#61;/g, '=').replace(/&#47;/g, '/')
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+}
+function llegeixText(t) {
+  const res = { blocs:[], errors:[] };
+  const net = t.replace(/^\uFEFF/, '').trim();
+  // Arxiu JSON (còpia del mòbil o arxiu mestre)
+  if (net.startsWith('{')) {
+    try {
+      const j = JSON.parse(net);
+      if (j.tipus === 'mestre' && j.dades) { res.mestre = j.dades; return res; }
+      if (Array.isArray(j.incidencies)) {
+        const c = j.config || {};
+        res.blocs.push({ v:1, s:c.seccio || '', p:c.prefix || 'INC', t:new Date().toISOString(), complet:true, inc:j.incidencies, del:[], maq:c.maquines || [] });
+        return res;
+      }
+    } catch (e) { /* no és JSON: es tracta com a text */ }
+  }
+  const pla = textPla(t);
+  const re = /===INICI-DADES v1 ([0-9a-f]{8})===([\s\S]*?)===FI-DADES===/g;
+  let m;
+  while ((m = re.exec(pla))) {
+    try {
+      const json = deBase64(m[2].replace(/[^A-Za-z0-9+/=]/g, ''));
+      if (fnv1a(json) !== m[1]) throw new Error('comprovació');
+      res.blocs.push(JSON.parse(json));
+    } catch (e) { res.errors.push('Un bloc de dades està incomplet o s\'ha copiat malament.'); }
+  }
+  return res;
+}
+function aplicaBloc(b, rec) {
+  const p = b.p || 'INC';
+  const nova = !dades.sec[p];
+  if (nova && !b.complet) rec.avisos.push(`De la secció ${b.s || p} només han arribat canvis, sense la còpia completa. Al mòbil: Config. → opcions protegides → "Enviar totes les dades al proper resum".`);
+  const s = dades.sec[p] = dades.sec[p] || { nom:b.s || p, ultimaT:'', maquines:[] };
+  if (b.s) s.nom = b.s;
+  if (b.maq && b.maq.length) s.maquines = b.maq;
+  if (!s.ultimaT || b.t > s.ultimaT) s.ultimaT = b.t;
+  for (const i of b.inc || []) {
+    const k = p + '|' + i.id, ant = dades.inc[k];
+    if (!ant) rec.nous++;
+    else if (modDe(i) >= modDe(ant)) rec.act++;
+    else continue;   // ja en tenim una versió més nova
+    dades.inc[k] = Object.assign({}, i, { _p:p, _s:s.nom });
+  }
+  for (const id of b.del || []) { if (dades.inc[p + '|' + id]) { delete dades.inc[p + '|' + id]; rec.esb++; } }
+}
+function fusionaMestre(m, rec) {
+  for (const [p, s] of Object.entries(m.sec || {})) {
+    const a = dades.sec[p];
+    if (!a || (s.ultimaT || '') > (a.ultimaT || '')) dades.sec[p] = s;
+  }
+  for (const [k, i] of Object.entries(m.inc || {})) {
+    const a = dades.inc[k];
+    if (!a) { dades.inc[k] = i; rec.nous++; }
+    else if (modDe(i) > modDe(a)) { dades.inc[k] = i; rec.act++; }
+  }
+}
+async function processa(textos) {
+  const rec = { nous:0, act:0, esb:0, blocs:0, avisos:[], errors:[] };
+  for (const t of textos) {
+    const r = llegeixText(t);
+    rec.errors.push(...r.errors);
+    if (r.mestre) { fusionaMestre(r.mestre, rec); rec.blocs++; }
+    // Els blocs s'apliquen per ordre de data, perquè un canvi antic no trepitgi un de nou
+    for (const b of r.blocs.sort((a, c) => (a.t || '').localeCompare(c.t || ''))) { aplicaBloc(b, rec); rec.blocs++; }
+  }
+  await desaLocal();
+  pintaTot();
+  return rec;
+}
+function resumRec(rec) {
+  if (!rec.blocs && !rec.errors.length) return { t:'No s\'han trobat dades. Comprova que has copiat el correu sencer, inclòs el bloc final "Dades per a l\'informe".', tipus:'error' };
+  if (!rec.blocs) return { t:'❌ ' + [...new Set(rec.errors)].join('\n') + ' Torna a copiar aquell correu.', tipus:'error' };
+  let t = `Dades afegides: ${rec.nous} noves, ${rec.act} actualitzades` + (rec.esb ? `, ${rec.esb} esborrades` : '') + '.';
+  if (rec.avisos.length) t += '\n\n⚠️ ' + [...new Set(rec.avisos)].join('\n');
+  if (rec.errors.length) t += '\n\n❌ ' + [...new Set(rec.errors)].join('\n') + ' Torna a copiar aquell correu.';
+  return { t, tipus: rec.errors.length ? 'error' : 'ok' };
+}
+
+// ---------- Botons d'entrada de dades ----------
+$('bEnganxar').onclick = () => { $('txtEnganxar').value = ''; $('mEnganxar').style.display = 'flex'; $('txtEnganxar').focus(); };
+$('bCancelar').onclick = () => { $('mEnganxar').style.display = 'none'; };
+$('bAfegir').onclick = async () => {
+  const r = resumRec(await processa([$('txtEnganxar').value]));
+  if (r.tipus !== 'error' || /afegides/.test(r.t)) $('mEnganxar').style.display = 'none';
+  avisa(r.t, r.tipus);
+};
+$('bObrir').onclick = () => $('fitxers').click();
+$('fitxers').onchange = async e => {
+  const textos = await Promise.all([...e.target.files].map(f => f.text()));
+  e.target.value = '';
+  const r = resumRec(await processa(textos)); avisa(r.t, r.tipus);
+};
+
+// ---------- Carpeta (Power Automate -> OneDrive) ----------
+const NOM_MESTRE = 'historic_mestre.json';
+let carpeta = null;
+async function permis(h, demanar) {
+  const o = { mode:'readwrite' };
+  if ((await h.queryPermission(o)) === 'granted') return true;
+  return demanar && (await h.requestPermission(o)) === 'granted';
+}
+$('bCarpeta').onclick = async () => {
+  if (!window.showDirectoryPicker) return avisa('Aquest navegador no permet connectar carpetes. Fes servir Chrome o Edge.', 'error');
+  try {
+    carpeta = await window.showDirectoryPicker({ id:'incidencies', mode:'readwrite' });
+    await bdSet('carpeta', carpeta);
+    pintaBotonsCarpeta();
+    await actualitzaCarpeta();
+  } catch (e) { if (e.name !== 'AbortError') avisa('No s\'ha pogut connectar la carpeta: ' + e.message, 'error'); }
+};
+$('bActualitzar').onclick = () => actualitzaCarpeta();
+async function actualitzaCarpeta() {
+  if (!carpeta) return;
+  if (!(await permis(carpeta, true))) return avisa('Cal donar permís per llegir la carpeta.', 'error');
+  const textos = [];
+  for await (const [nom, h] of carpeta.entries()) {
+    if (h.kind !== 'file' || nom === NOM_MESTRE || !/\.(txt|json|html?|eml)$/i.test(nom)) continue;
+    const f = await h.getFile();
+    const clau = nom + '|' + f.lastModified;
+    if (dades.llegits[clau]) continue;   // ja llegit abans
+    textos.push(await f.text()); dades.llegits[clau] = 1;
+  }
+  if (!textos.length) { avisa('No hi ha correus nous a la carpeta.'); return; }
+  const rec = await processa(textos);
+  await desaMestreCarpeta();
+  const r = resumRec(rec); avisa(`${textos.length} arxius nous. ` + r.t, r.tipus);
+}
+async function desaMestreCarpeta() {
+  if (!carpeta || !(await permis(carpeta, false))) return false;
+  const h = await carpeta.getFileHandle(NOM_MESTRE, { create:true });
+  const w = await h.createWritable(); await w.write(JSON.stringify({ tipus:'mestre', desat:new Date().toISOString(), dades })); await w.close();
+  return true;
+}
+function pintaBotonsCarpeta() {
+  $('bCarpeta').textContent = carpeta ? '📁 Canviar carpeta' : '📁 Connectar carpeta';
+  $('bActualitzar').style.display = carpeta ? '' : 'none';
+}
+
+// ---------- Arxiu mestre ----------
+$('bDesar').onclick = async () => {
+  if (await desaMestreCarpeta().catch(() => false)) return avisa(`Arxiu mestre desat a la carpeta connectada (${NOM_MESTRE}).`, 'ok');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ tipus:'mestre', desat:new Date().toISOString(), dades })], { type:'application/json' }));
+  a.download = `historic_mestre_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  avisa('Arxiu mestre descarregat. Guarda\'l en una carpeta segura (per exemple, OneDrive).', 'ok');
+};
+
+// ---------- Filtres ----------
+let rapid = 'tot';
+function aplicaRapid(r) {
+  rapid = r;
+  const avui = new Date(), f = d => d.toISOString().slice(0, 10);
+  if (r === '30') { const d = new Date(avui); d.setDate(d.getDate() - 29); $('fDes').value = f(d); $('fFins').value = f(avui); }
+  else if (r === 'mes') { $('fDes').value = f(new Date(avui.getFullYear(), avui.getMonth(), 1, 12)); $('fFins').value = f(avui); }
+  else if (r === 'any') { $('fDes').value = f(new Date(avui.getFullYear(), 0, 1, 12)); $('fFins').value = f(avui); }
+  else { $('fDes').value = ''; $('fFins').value = ''; }
+  document.querySelectorAll('#rapids button').forEach(b => b.classList.toggle('sel', b.dataset.r === r));
+  pintaTot();
+}
+document.querySelectorAll('#rapids button').forEach(b => b.onclick = () => aplicaRapid(b.dataset.r));
+['fDes', 'fFins'].forEach(id => $(id).onchange = () => { rapid = ''; document.querySelectorAll('#rapids button').forEach(b => b.classList.remove('sel')); pintaTot(); });
+$('fSeccio').onchange = () => pintaTot();
+$('cerca').oninput = () => pintaLlistat();
+
+function totes() { return Object.values(dades.inc); }
+function deSeccio() { const s = $('fSeccio').value; return totes().filter(i => !s || i._p === s); }
+function filtrades() {
+  const des = $('fDes').value ? new Date($('fDes').value + 'T00:00:00') : null;
+  const fins = $('fFins').value ? new Date($('fFins').value + 'T23:59:59') : null;
+  return deSeccio().filter(i => { const d = quan(i); return (!des || d >= des) && (!fins || d <= fins); });
+}
+// Oberta: Pendent o Cal recanvi i sense cap seguiment posterior (dins la mateixa secció)
+function obertes() {
+  const amb = new Set(totes().filter(i => i.seguimentDe).map(i => i._p + '|' + i.seguimentDe));
+  return deSeccio().filter(i => i.estat !== 'resolta' && !amb.has(i._p + '|' + i.id));
+}
+
+// ---------- Càlculs ----------
+function perMaquina(llista) {
+  const m = {};
+  for (const i of llista) {
+    const k = i._p + '|' + i.maquina;
+    const r = m[k] = m[k] || { maquina:i.maquina, seccio:i._s, n:0, afecta:0, minuts:0, ultima:null };
+    r.n++; if (i.afecta) { r.afecta++; r.minuts += i.minutsAturada || 0; }
+    if (!r.ultima || quan(i) > r.ultima) r.ultima = quan(i);
+  }
+  return Object.values(m).sort((a, b) => b.minuts - a.minuts || b.n - a.n || a.maquina.localeCompare(b.maquina));
+}
+function perMes(llista) {
+  const m = {};
+  for (const i of llista) {
+    const d = quan(i), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const r = m[k] = m[k] || { mes:k, n:0, afecta:0, minuts:0 };
+    r.n++; if (i.afecta) { r.afecta++; r.minuts += i.minutsAturada || 0; }
+  }
+  return Object.values(m).sort((a, b) => a.mes.localeCompare(b.mes));
+}
+const nomMes = k => { const [a, m] = k.split('-'); return new Date(+a, +m - 1, 15).toLocaleDateString('ca-ES', { month:'long', year:'numeric' }); };
+
+// ---------- Pintar ----------
+function barra(valor, max, text, titol) {
+  const w = max ? Math.max(valor ? 2 : 0, Math.round(valor / max * 160)) : 0;
+  return `<div class="barra-val" title="${esc(titol)}"><div class="b" style="width:${w}px"></div><span class="t">${text}</span></div>`;
+}
+function pintaTot() {
+  const n = totes().length;
+  $('benvinguda').style.display = n ? 'none' : 'block';
+  $('contingut').style.display = n ? 'block' : 'none';
+  // Selector de secció
+  const actual = $('fSeccio').value;
+  $('fSeccio').innerHTML = '<option value="">Totes</option>' + Object.entries(dades.sec).map(([p, s]) => `<option value="${esc(p)}">${esc(s.nom)}</option>`).join('');
+  $('fSeccio').value = dades.sec[actual] ? actual : '';
+  $('estatDades').textContent = Object.entries(dades.sec).map(([p, s]) => `${s.nom}: dades fins al ${s.ultimaT ? dataHora(new Date(s.ultimaT)) : '—'}`).join('  ·  ');
+  if (!n) return;
+
+  const f = filtrades(), ob = obertes();
+  const ambAfecta = f.filter(i => i.afecta), min = ambAfecta.reduce((s, i) => s + (i.minutsAturada || 0), 0);
+  const tile = (et, val, sub) => `<div class="tile"><div class="et">${et}</div><div class="val">${val}</div><div class="sub">${sub || ''}</div></div>`;
+  $('tiles').innerHTML =
+    tile('Incidències', f.length, 'al període triat') +
+    tile('Afecten producció', ambAfecta.length, f.length ? Math.round(ambAfecta.length / f.length * 100) + '% del total' : '') +
+    tile('Temps d\'aturada', temps(min), hores(min).toLocaleString('ca-ES') + ' hores') +
+    tile('Obertes ara', ob.length, ob.filter(i => i.estat === 'recanvi').length + ' esperant recanvi');
+
+  // Per màquina
+  const pm = perMaquina(f), maxM = Math.max(0, ...pm.map(r => r.minuts));
+  $('tMaquina').innerHTML = pm.length ? `<table><thead><tr><th>Màquina</th><th>Secció</th><th class="num">Incidències</th><th class="num">Afecten producció</th><th>Temps d'aturada</th><th>Última</th></tr></thead><tbody>` +
+    pm.map(r => `<tr><td><b>${esc(r.maquina)}</b></td><td>${esc(r.seccio)}</td><td class="num">${r.n}</td><td class="num">${r.afecta}</td>
+      <td>${barra(r.minuts, maxM, temps(r.minuts), `${r.maquina}: ${temps(r.minuts)} d'aturada en ${r.afecta} incidències`)}</td><td>${dataCurta(r.ultima)}</td></tr>`).join('') +
+    '</tbody></table>' : '<div class="buit">Cap incidència en aquest període.</div>';
+
+  // Per mes
+  const pmes = perMes(f), maxMes = Math.max(0, ...pmes.map(r => r.minuts));
+  $('tMes').innerHTML = pmes.length ? `<table><thead><tr><th>Mes</th><th class="num">Incidències</th><th class="num">Afecten producció</th><th>Temps d'aturada</th></tr></thead><tbody>` +
+    pmes.map(r => `<tr><td style="text-transform:capitalize"><b>${nomMes(r.mes)}</b></td><td class="num">${r.n}</td><td class="num">${r.afecta}</td>
+      <td>${barra(r.minuts, maxMes, temps(r.minuts), `${nomMes(r.mes)}: ${temps(r.minuts)} d'aturada`)}</td></tr>`).join('') +
+    '</tbody></table>' : '<div class="buit">Cap incidència en aquest període.</div>';
+
+  // Obertes
+  const avui = new Date();
+  $('tObertes').innerHTML = ob.length ? `<table><thead><tr><th>Número</th><th>Màquina</th><th>Secció</th><th>Estat</th><th class="num">Dies oberta</th><th>Tècnic</th><th>Descripció</th></tr></thead><tbody>` +
+    ob.sort((a, b) => quan(a) - quan(b)).map(i => `<tr><td class="codi">${codi(i)}</td><td><b>${esc(i.maquina)}</b></td><td>${esc(i._s)}</td>
+      <td><span class="et-estat e-${i.estat}">${ESTATS[i.estat]}</span></td><td class="num">${Math.floor((avui - quan(i)) / 86400000)}</td>
+      <td>${esc(i.tecnic)}</td><td class="text">${esc(i.text)}</td></tr>`).join('') +
+    '</tbody></table>' : '<div class="buit">Cap incidència oberta. 👍</div>';
+
+  pintaLlistat();
+}
+function pintaLlistat() {
+  const q = $('cerca').value.trim().toLowerCase();
+  const l = filtrades().filter(i => !q || [codi(i), i.maquina, i.tecnic, i.text, i._s].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => quan(b) - quan(a));
+  const orig = i => { if (!i.seguimentDe) return ''; const o = dades.inc[i._p + '|' + i.seguimentDe]; return o ? codi(o) : ''; };
+  $('tLlistat').innerHTML = l.length ? `<table><thead><tr><th>Número</th><th>Data</th><th>Secció</th><th>Màquina</th><th>Tècnic</th><th>Estat</th><th>Aturada</th><th>Descripció</th></tr></thead><tbody>` +
+    l.map(i => `<tr><td class="codi">${codi(i)}${orig(i) ? `<br><small style="color:var(--suau);font-weight:400">↪ ${orig(i)}</small>` : ''}</td>
+      <td style="white-space:nowrap">${dataHora(quan(i))}</td><td>${esc(i._s)}</td><td><b>${esc(i.maquina)}</b></td><td>${esc(i.tecnic)}</td>
+      <td><span class="et-estat e-${i.estat}">${ESTATS[i.estat]}</span></td>
+      <td>${i.afecta ? `<span class="afecta">${temps(i.minutsAturada)}</span>` : '—'}</td><td class="text">${esc(i.text)}</td></tr>`).join('') +
+    '</tbody></table>' : '<div class="buit">Cap resultat.</div>';
+}
+document.querySelectorAll('#pestanyes button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#pestanyes button').forEach(x => x.classList.toggle('actiu', x === b));
+  document.querySelectorAll('.vista').forEach(v => v.classList.toggle('activa', v.id === 'v-' + b.dataset.v));
+});
+
+// ---------- Excel ----------
+$('bExcel').onclick = () => {
+  if (!totes().length) return avisa('Encara no hi ha dades.', 'error');
+  if (!window.XLSX) return avisa('No s\'ha pogut carregar el generador d\'Excel (xlsx.mini.min.js).', 'error');
+  const f = filtrades().sort((a, b) => quan(a) - quan(b));
+  const orig = i => { if (!i.seguimentDe) return ''; const o = dades.inc[i._p + '|' + i.seguimentDe]; return o ? codi(o) : ''; };
+  const full = (files, amples) => { if (!files.length) return XLSX.utils.aoa_to_sheet([['Cap incidència en aquest apartat']]);
+    const ws = XLSX.utils.json_to_sheet(files, { dateNF:'dd/mm/yyyy hh:mm' }); ws['!cols'] = amples.map(w => ({ wch:w })); return ws; };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, full(f.map(i => ({
+    'Número': codi(i), 'Data': quan(i), 'Secció': i._s, 'Màquina': i.maquina, 'Tècnic': i.tecnic, 'Estat': ESTATS[i.estat],
+    'Afecta producció': i.afecta ? 'Sí' : 'No', 'Minuts d\'aturada': i.afecta ? (i.minutsAturada || 0) : 0,
+    'Seguiment de': orig(i), 'Descripció': i.text })), [13, 17, 14, 16, 18, 12, 10, 10, 13, 80]), 'Incidències');
+  XLSX.utils.book_append_sheet(wb, full(perMaquina(f).map(r => ({
+    'Màquina': r.maquina, 'Secció': r.seccio, 'Incidències': r.n, 'Afecten producció': r.afecta,
+    'Minuts d\'aturada': r.minuts, 'Hores d\'aturada': hores(r.minuts), 'Última incidència': r.ultima })), [18, 14, 11, 16, 15, 14, 16]), 'Per màquina');
+  XLSX.utils.book_append_sheet(wb, full(perMes(f).map(r => ({
+    'Mes': r.mes, 'Incidències': r.n, 'Afecten producció': r.afecta, 'Minuts d\'aturada': r.minuts, 'Hores d\'aturada': hores(r.minuts) })), [10, 11, 16, 15, 14]), 'Per mes');
+  const avui = new Date();
+  XLSX.utils.book_append_sheet(wb, full(obertes().sort((a, b) => quan(a) - quan(b)).map(i => ({
+    'Número': codi(i), 'Data': quan(i), 'Secció': i._s, 'Màquina': i.maquina, 'Estat': ESTATS[i.estat],
+    'Dies oberta': Math.floor((avui - quan(i)) / 86400000), 'Tècnic': i.tecnic, 'Descripció': i.text })), [13, 17, 14, 16, 12, 10, 18, 80]), 'Obertes ara');
+  const per = ($('fDes').value || 'inici') + '_a_' + ($('fFins').value || 'avui');
+  XLSX.writeFile(wb, `incidencies_${$('fSeccio').value || 'totes'}_${per}.xlsx`, { cellDates:true });
+  avisa('Excel descarregat (amb els filtres actuals).', 'ok');
+};
+
+// ---------- Inici ----------
+(async () => {
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  try { const d = await bdGet('dades'); if (d && d.inc) dades = Object.assign({ v:1, inc:{}, sec:{}, llegits:{} }, d); } catch (e) { avisa('No s\'han pogut llegir les dades guardades.', 'error'); }
+  try { carpeta = (await bdGet('carpeta')) || null; } catch (e) {}
+  if (!window.showDirectoryPicker) { $('bCarpeta').style.display = 'none'; }
+  pintaBotonsCarpeta();
+  pintaTot();
+})();
+</script>
+</body>
+</html>
