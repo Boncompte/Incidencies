@@ -231,6 +231,12 @@
         <button class="btn perill" id="importarBoto">Importar (substitueix les dades)</button>
         <input type="file" id="importar" accept=".json,.txt,application/json,text/plain" style="display:none">
         <button class="btn sec" id="recuperar" style="display:none">Recuperar dades d'abans de l'última importació</button>
+        <label>Dades per a l'informe de l'encarregat</label>
+        <label style="font-weight:normal; display:flex; gap:10px; align-items:center; margin-top:0">
+          <input type="checkbox" id="cfgDadesInforme" style="width:auto"> Afegir les dades al final del resum diari
+        </label>
+        <small id="infoDades"></small>
+        <button class="btn sec" id="reenviarTot">Enviar totes les dades al proper resum</button>
         <button class="btn sec" id="bloquejar">Tornar a bloquejar</button>
       </div>
     </div>
@@ -275,7 +281,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '15';
+const VERSIO = '16';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -515,6 +521,10 @@ function pinta() {
   $('cfgSeccio').value = config.seccio;
   $('cfgPrefix').value = config.prefix || '';
   $('cfgCorreuCopies').value = config.correuCopies || '';
+  $('cfgDadesInforme').checked = config.dadesInforme !== false;
+  $('infoDades').textContent = config.ultimaDades
+    ? `Últimes dades enviades: ${dataText(config.ultimaDades)}. El proper resum inclourà només els canvis.`
+    : 'El proper resum inclourà totes les dades (còpia completa).';
   $('cfgCorreu').value = config.correu;
   $('cfgHora').value = config.hora;
   $('cfgPin').value = config.pin;
@@ -569,6 +579,7 @@ document.querySelector('main').addEventListener('click', async e => {
     if (bloquejada(inc) || fills(inc.id).length) return error('Aquesta incidència no es pot esborrar');
     if (await pregunta('Segur que vols esborrar aquesta incidència?')) {
       incidencies = incidencies.filter(i => i.id !== inc.id);
+      config.esborrades = (config.esborrades || []).concat(inc.id); escriure(K_CFG, config);
       escriure(K_INC, incidencies); pinta();
     }
   } else if (b.dataset.accio === 'editar') {
@@ -717,10 +728,10 @@ $('guardar').onclick = async () => {
   if (editantId) {
     const inc = perId(editantId);
     if (!inc || bloquejada(inc)) { netejaFormulari(); pinta(); return error('Aquesta incidència ja s\'ha enviat i no es pot modificar'); }
-    Object.assign(inc, dades, { editada: new Date().toISOString() });
+    Object.assign(inc, dades, { editada: new Date().toISOString(), mod: new Date().toISOString() });
     missatge = 'Canvis guardats';
   } else {
-    const nova = Object.assign({ id: Date.now().toString(36), data: ara.toISOString(), enviada:false,
+    const nova = Object.assign({ id: Date.now().toString(36), data: ara.toISOString(), mod: ara.toISOString(), enviada:false,
       num: seguentNum(), prefix: config.prefix || '' }, dades);
     if (seguimentId) nova.seguimentDe = seguimentId;
     incidencies.push(nova);
@@ -848,6 +859,35 @@ function liniaCorreu(i) {
     `${linia2.join(' · ')}\n${i.text}`;
 }
 
+// ---------- Bloc de dades per a l'informe de l'encarregat ----------
+// Al final del resum diari s'hi afegeixen, codificades, les incidències que han canviat des de
+// l'últim resum enviat (la primera vegada, totes). La pàgina de l'encarregat les llegeix i les acumula.
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let k = 0; k < str.length; k++) { h ^= str.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+function aBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+  return btoa(bin);
+}
+const modificada = i => i.mod || i.editada || i.dataAvis || i.data;   // incidències antigues sense 'mod'
+function blocDades(idsResum, t) {
+  if (config.dadesInforme === false) return { t, text:'' };
+  const des = config.ultimaDades;
+  // Les que van en aquest resum ja surten marcades com a enviades
+  const inc = incidencies.filter(i => !des || idsResum.includes(i.id) || modificada(i) > des)
+    .map(i => idsResum.includes(i.id) ? Object.assign({}, i, { enviada:true, dataEnviament:t, mod:t }) : i);
+  const payload = { v:1, s: config.seccio || '', p: config.prefix || '', t, complet: !des,
+                    inc, del: config.esborrades || [], maq: config.maquines };
+  const json = JSON.stringify(payload);
+  const b64 = aBase64(json).match(/.{1,76}/g) || [];
+  const text = `\n\n────────────\n📎 Dades per a l'informe (no cal llegir-les): ${inc.length} incidències` +
+    `${des ? '' : ' (còpia completa)'}\n===INICI-DADES v1 ${fnv1a(json)}===\n${b64.join('\n')}\n===FI-DADES===`;
+  return { t, text };
+}
+
 // ---------- Enviar resum ----------
 $('enviarResum').onclick = async () => {
   const pendents = delResum().sort(perHora);
@@ -866,12 +906,15 @@ $('enviarResum').onclick = async () => {
     `🟠 No resoltes: ${pendents.filter(i => i.estat !== 'resolta').length}\n` +
     `🟢 Resoltes sense afectar producció: ${pendents.filter(i => !i.afecta && i.estat === 'resolta').length}\n\n` +
     `────────────\n\n`;
-  const cos = cap + pendents.map(liniaCorreu).join('\n\n');
+  const tDades = new Date().toISOString();
+  const dades = blocDades(pendents.map(i => i.id), tDades);
+  const cos = cap + pendents.map(liniaCorreu).join('\n\n') + dades.text;
   location.href = `mailto:${encodeURIComponent(config.correu)}?subject=${encodeURIComponent(assumpte)}&body=${encodeURIComponent(cos)}`;
   setTimeout(async () => {
     if (await pregunta(`Has enviat el correu?\nSi dius que sí, aquestes ${pendents.length} incidències passaran a "Enviada" i ja no es podran modificar.`)) {
       const ara = new Date().toISOString();
-      pendents.forEach(p => { p.enviada = true; p.dataEnviament = ara; });
+      pendents.forEach(p => { p.enviada = true; p.dataEnviament = ara; p.mod = tDades; });
+      config.ultimaDades = tDades; config.esborrades = []; escriure(K_CFG, config);
       escriure(K_INC, incidencies); pinta();
       descarrega('copia');   // còpia de seguretat automàtica
       ok('Marcades com enviades. Còpia de seguretat desada a Descàrregues');
@@ -915,7 +958,7 @@ $('extraSi').onclick = () => {
   setTimeout(async () => {
     if (await pregunta(`Has enviat el correu extra?\nSi dius que sí, aquestes ${sel.length} incidències quedaran com a "Avisada" i ja no es podran modificar.`)) {
       const ara = new Date().toISOString();
-      sel.forEach(i => { i.avisada = true; i.dataAvis = ara; });
+      sel.forEach(i => { i.avisada = true; i.dataAvis = ara; i.mod = ara; });
       escriure(K_INC, incidencies); pinta(); ok('Enviament extra registrat');
     }
   }, 1500);
@@ -943,6 +986,11 @@ $('desbloquejar').onclick = async () => {
   }
   if (r === config.pin) { desbloquejat = true; pinta(); }
   else error('PIN incorrecte');
+};
+$('cfgDadesInforme').onchange = () => { config.dadesInforme = $('cfgDadesInforme').checked; escriure(K_CFG, config); pinta(); };
+$('reenviarTot').onclick = async () => {
+  if (!await pregunta('El proper resum inclourà TOTES les incidències (còpia completa), no només els canvis. Continuar?')) return;
+  config.ultimaDades = null; escriure(K_CFG, config); pinta(); ok('El proper resum portarà totes les dades');
 };
 $('bloquejar').onclick = () => { desbloquejat = false; pinta(); };
 $('guardarProtegit').onclick = () => {
