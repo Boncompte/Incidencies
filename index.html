@@ -191,13 +191,12 @@
     <button class="btn" id="guardarLlistes">Guardar llistes</button>
 
     <label>Còpia de seguretat</label>
-    <div class="fila">
-      <button class="btn sec" id="exportar">Exportar</button>
-      <button class="btn sec" id="compartir">Compartir còpia</button>
-    </div>
+    <button class="btn" id="compartir">📤 Enviar còpia per correu</button>
+    <small id="ajudaCopia"></small><br>
     <small id="ultimaCompartida"></small>
+    <button class="enllac" id="exportar">Només desar-la en aquest mòbil</button>
     <div id="estatPersistencia" class="avis" style="display:none"></div>
-    <div class="avis">Les dades es guarden només en aquest mòbil. Cada vegada que s'envia el resum es desa una còpia a Descàrregues, però si el mòbil es perd, es perd també la còpia. Un cop per setmana, feu "Compartir còpia" i envieu-la al correu de la secció.</div>
+    <div class="avis">Les dades es guarden només en aquest mòbil. Cada vegada que s'envia el resum es desa una còpia a Descàrregues, però si el mòbil es perd, es perd també la còpia. Per això, un cop per setmana l'app proposarà enviar-la al correu de les còpies.</div>
 
     <!-- Part protegida -->
     <div class="bloc">
@@ -215,6 +214,9 @@
         <small>Les incidències es numeren així: UHT-000011. Si el canvies, només afecta les noves.</small>
         <label for="cfgCorreu">Correu de l'encarregat</label>
         <input id="cfgCorreu" type="email" placeholder="encarregat@empresa.com">
+        <label for="cfgCorreuCopies">Correu per a les còpies de seguretat</label>
+        <input id="cfgCorreuCopies" type="email" placeholder="mantenimiento.xxx@empresa.com">
+        <small>Normalment, el mateix compte d'Outlook del mòbil (la còpia s'envia a si mateix).</small>
         <label for="cfgHora">Hora d'enviament del resum</label>
         <input id="cfgHora" type="time">
         <label for="cfgMaxText">Longitud màxima del text (caràcters)</label>
@@ -273,7 +275,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '14';
+const VERSIO = '15';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -512,6 +514,7 @@ function pinta() {
   $('bloquejar').style.display = config.pin ? 'block' : 'none';
   $('cfgSeccio').value = config.seccio;
   $('cfgPrefix').value = config.prefix || '';
+  $('cfgCorreuCopies').value = config.correuCopies || '';
   $('cfgCorreu').value = config.correu;
   $('cfgHora').value = config.hora;
   $('cfgPin').value = config.pin;
@@ -521,7 +524,10 @@ function pinta() {
   const t = tallResum(), nr = delResum().length, nd = pendents.length - nr;
   $('infoTall').textContent = `El resum inclou les incidències fins a les ${horaCurta(t)} del ${t.toLocaleDateString('ca-ES')} (${nr}).` +
     (nd ? ` ${nd} ${nd > 1 ? 'aniran' : 'anirà'} al resum de demà.` : '');
-  $('ultimaCompartida').textContent = config.ultimaCompartida ? 'Última còpia compartida: ' + dataText(config.ultimaCompartida) : 'Encara no s\'ha compartit cap còpia.';
+  $('ultimaCompartida').textContent = config.ultimaCompartida ? 'Última còpia enviada: ' + dataText(config.ultimaCompartida) : 'Encara no s\'ha enviat cap còpia.';
+  $('ajudaCopia').textContent = config.correuCopies
+    ? `L'adreça ${config.correuCopies} es copiarà sola: a l'Outlook, mantén premut "Para" i tria Enganxar.`
+    : 'Configura el correu per a les còpies a les opcions protegides.';
   comprovaHora();
 }
 // En canviar de màquina, es mostren totes les seves incidències (l'estat torna a "Tots")
@@ -869,6 +875,15 @@ $('enviarResum').onclick = async () => {
       escriure(K_INC, incidencies); pinta();
       descarrega('copia');   // còpia de seguretat automàtica
       ok('Marcades com enviades. Còpia de seguretat desada a Descàrregues');
+      // Còpia setmanal per correu
+      if (copiaEndarrerida()) {
+        const dies = config.ultimaCompartida ? Math.floor((Date.now() - new Date(config.ultimaCompartida)) / 86400000) : null;
+        setTimeout(async () => {
+          if (await pregunta(`📤 Toca la còpia setmanal per correu${dies !== null ? ` (l'última fa ${dies} dies)` : ''}.\n\n` +
+              (config.correuCopies ? `L'adreça ${config.correuCopies} es copiarà sola: a l'Outlook, enganxa-la a "Para".\n\n` : '') +
+              'La fem ara?')) enviaCopia();
+        }, 2600);
+      }
     }
   }, 1500);
 };
@@ -936,6 +951,7 @@ $('guardarProtegit').onclick = () => {
   if (!px) return error('Posa un prefix de numeració (ex: UHT)');
   config.prefix = px;
   config.correu = $('cfgCorreu').value.trim();
+  config.correuCopies = $('cfgCorreuCopies').value.trim();
   config.hora = $('cfgHora').value || '06:00';
   const mx = parseInt($('cfgMaxText').value, 10);
   if (!mx || mx < 50) return error('La longitud mínima és 50 caràcters');
@@ -965,7 +981,10 @@ function descarrega(prefix) {
   a.download = nomCopia(prefix, 'json');
   document.body.appendChild(a); a.click(); a.remove();
 }
-$('compartir').onclick = async () => {
+// Envia la còpia: copia l'adreça al porta-retalls i obre el menú Compartir amb l'arxiu adjunt.
+// (Des d'una web no es pot posar el destinatari d'un correu amb adjunt; per això es copia l'adreça.)
+async function enviaCopia() {
+  if (config.correuCopies) { try { navigator.clipboard.writeText(config.correuCopies).catch(() => {}); } catch (e) {} }
   // Android no deixa compartir arxius .json: s'envia com a .txt (l'app el sap importar igual)
   const fitxer = new File([contingutCopia()], nomCopia('copia', 'txt'), { type:'text/plain' });
   const titol = `Còpia de seguretat ${config.seccio || ''} – ${new Date().toLocaleDateString('ca-ES')}`.replace(/\s+/g, ' ');
@@ -973,13 +992,15 @@ $('compartir').onclick = async () => {
     try {
       await navigator.share({ files:[fitxer], title: titol, text: titol });
       config.ultimaCompartida = new Date().toISOString(); escriure(K_CFG, config); pinta();
-      ok('Còpia compartida');
+      ok('Còpia enviada');
     } catch (e) { if (e && e.name !== 'AbortError') error('No s\'ha pogut compartir'); }
   } else {
     descarrega('copia');
     avisa('Aquest navegador no permet compartir arxius. S\'ha desat a Descàrregues: adjunta-la des d\'Outlook.');
   }
-};
+}
+$('compartir').onclick = enviaCopia;
+const copiaEndarrerida = () => !config.ultimaCompartida || (Date.now() - new Date(config.ultimaCompartida)) >= 7 * 86400000;
 $('exportar').onclick = () => descarrega('incidencies');
 
 $('importarBoto').onclick = () => $('importar').click();
