@@ -40,6 +40,9 @@
   .targeta .maq { font-weight:700; color:var(--text); font-size:16px; }
   .targeta .text { white-space:pre-wrap; margin-top:6px; }
   .targeta .seg { font-size:14px; color:var(--blau); margin-bottom:6px; }
+  .segText { font-size:14px; color:#667085; font-style:italic; margin:-2px 0 8px 18px; padding-left:8px; border-left:3px solid #c9d6ea;
+             display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; white-space:pre-wrap; }
+  .segText.obert { display:block; -webkit-line-clamp:unset; }
   .etiquetes { display:flex; gap:6px; flex-wrap:wrap; }
   .etiqueta { font-size:12px; padding:3px 8px; border-radius:10px; background:var(--gris); color:#475467; }
   .e-resolta { background:#e8f5e9; color:var(--verd); }
@@ -57,7 +60,7 @@
   .avis { padding:12px; border-radius:8px; background:#fff8e1; margin-top:12px; font-size:15px; }
   .alerta { padding:12px 14px; background:var(--vermell); color:#fff; font-weight:600; display:none; }
   .alerta button { margin-top:8px; background:#fff; color:var(--vermell); border:0; border-radius:6px; padding:8px 12px; font-weight:600; font-size:15px; }
-  .bandera { padding:10px 12px; border-radius:8px; background:#eef2f8; color:var(--blau); font-weight:600; display:none; }
+  .bandera { padding:10px 12px; border-radius:8px; background:#eef2f8; color:var(--blau); font-weight:600; display:none; white-space:pre-line; }
   .bloc { border:1px solid var(--vora); border-radius:10px; padding:4px 14px 14px; margin-top:20px; }
   .bloc h3 { margin:14px 0 4px; }
   h3 { font-size:16px; margin:20px 0 10px; }
@@ -281,7 +284,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '16';
+const VERSIO = '17';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -378,6 +381,7 @@ function actualitzaComptador() {
   c.className = 'comptador' + (n >= l ? ' ple' : n >= l * 0.8 ? ' aprop' : '');
   c.textContent = (n >= l ? 'Límit assolit. ' : n >= l * 0.8 ? 'Resumeix, que això no és el WhatsApp 😜 ' : '') + `${n} / ${l}`;
 }
+const curt = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 const tempsText = m => { if (!m) return ''; const h = Math.floor(m/60), r = m % 60; return ((h ? h + ' h ' : '') + (r ? r + ' min' : '')).trim(); };
 
 // ---------- Seguiments ----------
@@ -462,7 +466,8 @@ function targeta(i) {
     <div class="cap"><span><button class="codi" data-accio="copiar" data-id="${i.id}">${codi(i)}</button> <span class="maq">${esc(i.maquina)}</span></span><span>${dataText(quan(i))}</span></div>
     ${registradaTard(i) ? `<div class="tard">registrada ${dataCurta(i.data)}</div>` : ''}
     ${!i.enviada && new Date(quan(i)) >= tallResum() ? `<div class="tard">per al resum de demà</div>` : ''}
-    ${o ? `<div class="seg">↪ Seguiment de ${codi(o)} (${esc(o.maquina)}, ${dataCurta(quan(o))})</div>` : ''}
+    ${o ? `<div class="seg">↪ Seguiment de ${codi(o)} (${esc(o.maquina)}, ${dataCurta(quan(o))})</div>
+           <div class="segText" title="Toca per veure-ho sencer">${esc(o.text)}</div>` : ''}
     <div class="cap"><span>${esc(i.tecnic || '')}</span>${i.editada ? `<span>editada ${dataCurta(i.editada)}</span>` : ''}</div>
     <div class="etiquetes">${etiq.join('')}</div>
     <div class="text">${esc(i.text)}</div>
@@ -572,6 +577,9 @@ $('alertaAnar').onclick = () => anarA('torn');
 setInterval(comprovaHora, 60000);
 
 // ---------- Accions de les targetes ----------
+document.querySelector('main').addEventListener('click', e => {
+  const t = e.target.closest('.segText'); if (t) t.classList.toggle('obert');
+});
 document.querySelector('main').addEventListener('click', async e => {
   const b = e.target.closest('button[data-accio]'); if (!b) return;
   const inc = perId(b.dataset.id); if (!inc) return;
@@ -628,7 +636,7 @@ $('avisObertes').addEventListener('click', e => {
 function convertirASeguiment(orig) {
   // Manté el que ja s'hagi escrit o dictat
   seguimentId = orig.id;
-  bandera(`↪ Seguiment de ${codi(orig)} · ${orig.maquina} (${ESTATS[orig.estat]})`);
+  bandera(`↪ Seguiment de ${codi(orig)} · ${orig.maquina} (${ESTATS[orig.estat]})\n"${curt(orig.text, 160)}"`);
   $('cancelar').style.display = 'block';
   $('guardar').textContent = 'Guardar seguiment';
   mostraObertes();
@@ -675,7 +683,7 @@ function comencaSeguiment(orig) {
   seguimentId = orig.id;
   anarA('nova');
   $('maquina').value = orig.maquina;
-  bandera(`↪ Seguiment de ${codi(orig)} · ${orig.maquina} (${ESTATS[orig.estat]})`);
+  bandera(`↪ Seguiment de ${codi(orig)} · ${orig.maquina} (${ESTATS[orig.estat]})\n"${curt(orig.text, 160)}"`);
   $('cancelar').style.display = 'block';
   $('guardar').textContent = 'Guardar seguiment';
 }
@@ -855,7 +863,7 @@ function liniaCorreu(i) {
   return `${colorCorreu(i)} ${codi(i)} · ${i.maquina} — ${dataText(quan(i))}${i.tecnic ? ' — ' + i.tecnic : ''}\n` +
     (registradaTard(i) ? `(registrada ${dataText(i.data)})\n` : '') +
     (i.avisada ? `📣 Ja avisat el ${dataText(i.dataAvis)}\n` : '') +
-    (o ? `↪ Seguiment de ${codi(o)} (${dataText(quan(o))})\n` : '') +
+    (o ? `↪ Seguiment de ${codi(o)} (${dataText(quan(o))}): "${curt(o.text, 120)}"\n` : '') +
     `${linia2.join(' · ')}\n${i.text}`;
 }
 

@@ -48,6 +48,7 @@
   .codi { font-family:ui-monospace, Consolas, monospace; font-weight:700; color:var(--blau); white-space:nowrap; }
   .et-estat { font-size:12px; padding:2px 8px; border-radius:10px; white-space:nowrap; }
   .e-resolta { background:#e8f5e9; color:var(--verd); } .e-pendent { background:#fff4e0; color:var(--taronja); } .e-recanvi { background:#fdecea; color:var(--vermell); }
+  .orig { margin-top:6px; padding-left:8px; border-left:3px solid #c9d6ea; color:var(--suau); font-style:italic; font-size:13px; }
   .afecta { color:var(--vermell); font-weight:600; white-space:nowrap; }
   .text { max-width:520px; white-space:pre-wrap; }
   .buit { padding:30px; text-align:center; color:var(--suau); }
@@ -438,11 +439,13 @@ function pintaLlistat() {
   const l = filtrades().filter(i => !q || [codi(i), i.maquina, i.tecnic, i.text, i._s].join(' ').toLowerCase().includes(q))
     .sort((a, b) => quan(b) - quan(a));
   const orig = i => { if (!i.seguimentDe) return ''; const o = dades.inc[i._p + '|' + i.seguimentDe]; return o ? codi(o) : ''; };
+  const textOrig = i => { if (!i.seguimentDe) return ''; const o = dades.inc[i._p + '|' + i.seguimentDe]; return o ? o.text : ''; };
   $('tLlistat').innerHTML = l.length ? `<table><thead><tr><th>Número</th><th>Data</th><th>Secció</th><th>Màquina</th><th>Tècnic</th><th>Estat</th><th>Aturada</th><th>Descripció</th></tr></thead><tbody>` +
     l.map(i => `<tr><td class="codi">${codi(i)}${orig(i) ? `<br><small style="color:var(--suau);font-weight:400">↪ ${orig(i)}</small>` : ''}</td>
       <td style="white-space:nowrap">${dataHora(quan(i))}</td><td>${esc(i._s)}</td><td><b>${esc(i.maquina)}</b></td><td>${esc(i.tecnic)}</td>
       <td><span class="et-estat e-${i.estat}">${ESTATS[i.estat]}</span></td>
-      <td>${i.afecta ? `<span class="afecta">${temps(i.minutsAturada)}</span>` : '—'}</td><td class="text">${esc(i.text)}</td></tr>`).join('') +
+      <td>${i.afecta ? `<span class="afecta">${temps(i.minutsAturada)}</span>` : '—'}</td>
+      <td class="text">${esc(i.text)}${textOrig(i) ? `<div class="orig">↪ ${esc(orig(i))}: ${esc(textOrig(i))}</div>` : ''}</td></tr>`).join('') +
     '</tbody></table>' : '<div class="buit">Cap resultat.</div>';
 }
 document.querySelectorAll('#pestanyes button').forEach(b => b.onclick = () => {
@@ -456,13 +459,14 @@ $('bExcel').onclick = () => {
   if (!window.XLSX) return avisa('No s\'ha pogut carregar el generador d\'Excel (xlsx.mini.min.js).', 'error');
   const f = filtrades().sort((a, b) => quan(a) - quan(b));
   const orig = i => { if (!i.seguimentDe) return ''; const o = dades.inc[i._p + '|' + i.seguimentDe]; return o ? codi(o) : ''; };
+  const textOrigX = i => { if (!i.seguimentDe) return ''; const o = dades.inc[i._p + '|' + i.seguimentDe]; return o ? o.text : ''; };
   const full = (files, amples) => { if (!files.length) return XLSX.utils.aoa_to_sheet([['Cap incidència en aquest apartat']]);
     const ws = XLSX.utils.json_to_sheet(files, { dateNF:'dd/mm/yyyy hh:mm' }); ws['!cols'] = amples.map(w => ({ wch:w })); return ws; };
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, full(f.map(i => ({
     'Número': codi(i), 'Data': quan(i), 'Secció': i._s, 'Màquina': i.maquina, 'Tècnic': i.tecnic, 'Estat': ESTATS[i.estat],
     'Afecta producció': i.afecta ? 'Sí' : 'No', 'Minuts d\'aturada': i.afecta ? (i.minutsAturada || 0) : 0,
-    'Seguiment de': orig(i), 'Descripció': i.text })), [13, 17, 14, 16, 18, 12, 10, 10, 13, 80]), 'Incidències');
+    'Seguiment de': orig(i), 'Descripció': i.text, 'Text de l\'original': textOrigX(i) })), [13, 17, 14, 16, 18, 12, 10, 10, 13, 80, 60]), 'Incidències');
   XLSX.utils.book_append_sheet(wb, full(perMaquina(f).map(r => ({
     'Màquina': r.maquina, 'Secció': r.seccio, 'Incidències': r.n, 'Afecten producció': r.afecta,
     'Minuts d\'aturada': r.minuts, 'Hores d\'aturada': hores(r.minuts), 'Última incidència': r.ultima })), [18, 14, 11, 16, 15, 14, 16]), 'Per màquina');
