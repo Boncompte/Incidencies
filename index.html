@@ -80,6 +80,10 @@
   .comptador { text-align:right; font-size:14px; color:#667085; margin-top:4px; }
   .comptador.aprop { color:var(--taronja); font-weight:600; }
   .comptador.ple { color:var(--vermell); font-weight:700; }
+  .unifFila { border:1px solid var(--vora); border-radius:8px; padding:10px; margin-top:8px; }
+  .unifFila .nom { font-weight:700; }
+  .unifFila .fila { margin-top:8px; align-items:center; }
+  .unifFila .btn { margin-top:0; padding:10px; flex:0 0 auto; width:auto; }
   .extraItem { display:flex; gap:12px; align-items:flex-start; padding:10px 4px; border-bottom:1px solid var(--vora); font-size:15px; }
   .extraItem input { width:24px; height:24px; flex:none; margin-top:2px; }
   .extraItem .t { white-space:pre-wrap; color:#475467; }
@@ -234,6 +238,10 @@
         <button class="btn perill" id="importarBoto">Importar (substitueix les dades)</button>
         <input type="file" id="importar" accept=".json,.txt,application/json,text/plain" style="display:none">
         <button class="btn sec" id="recuperar" style="display:none">Recuperar dades d'abans de l'última importació</button>
+        <label>Unificar noms de màquina</label>
+        <small>Noms que surten a l'historial però ja no són a la llista de màquines. Tria el nom bo i es canviaran totes les seves incidències.</small>
+        <div id="unificar"></div>
+
         <label>Dades per a l'informe de l'encarregat</label>
         <label style="font-weight:normal; display:flex; gap:10px; align-items:center; margin-top:0">
           <input type="checkbox" id="cfgDadesInforme" style="width:auto"> Afegir les dades al final del resum diari
@@ -284,7 +292,7 @@
 
 <script>
 // ---------- Dades ----------
-const VERSIO = '17';
+const VERSIO = '18';
 const K_INC = 'incidencies', K_CFG = 'config', K_COPIA = 'copia_abans_importar';
 const ESTATS = { resolta:'Resolta', pendent:'Pendent', recanvi:'Cal recanvi' };
 
@@ -526,6 +534,7 @@ function pinta() {
   $('cfgSeccio').value = config.seccio;
   $('cfgPrefix').value = config.prefix || '';
   $('cfgCorreuCopies').value = config.correuCopies || '';
+  pintaUnificar();
   $('cfgDadesInforme').checked = config.dadesInforme !== false;
   $('infoDades').textContent = config.ultimaDades
     ? `Últimes dades enviades: ${dataText(config.ultimaDades)}. El proper resum inclourà només els canvis.`
@@ -995,6 +1004,35 @@ $('desbloquejar').onclick = async () => {
   if (r === config.pin) { desbloquejat = true; pinta(); }
   else error('PIN incorrecte');
 };
+// ---------- Unificar noms de màquina ----------
+// Quan es canvia el nom d'una màquina a la llista, les incidències antigues es queden amb el nom vell.
+// Aquí es poden passar totes al nom nou. Es guarda el nom antic a 'maquinaAnterior'.
+function nomsOrfes() {
+  const m = {};
+  incidencies.forEach(i => { if (i.maquina && !config.maquines.includes(i.maquina)) m[i.maquina] = (m[i.maquina] || 0) + 1; });
+  return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0]));
+}
+function pintaUnificar() {
+  const orfes = nomsOrfes(), caixa = $('unificar');
+  if (!orfes.length) { caixa.innerHTML = '<p><small>✅ Tots els noms de l\'historial coincideixen amb la llista de màquines.</small></p>'; return; }
+  caixa.innerHTML = orfes.map(([nom, n], k) => {
+    // Proposa el nom de la llista que coincideix amb el principi del nom vell (ex: "CONDIFILM MOE03096" -> "CONDIFILM")
+    const proposat = config.maquines.filter(m => nom.toUpperCase().startsWith(m.toUpperCase())).sort((a, b) => b.length - a.length)[0] || '';
+    return `<div class="unifFila"><div class="nom">${esc(nom)}</div><small>${n} ${n > 1 ? 'incidències' : 'incidència'}</small>
+      <div class="fila"><select id="unif${k}"><option value="">— Passar a… —</option>${config.maquines.map(m =>
+        `<option${m === proposat ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
+      <button class="btn" data-unif="${k}">Unificar</button></div></div>`;
+  }).join('');
+  caixa.querySelectorAll('button[data-unif]').forEach(b => b.onclick = async () => {
+    const [vell, n] = orfes[b.dataset.unif], nou = $('unif' + b.dataset.unif).value;
+    if (!nou) return error('Tria el nom de la llista');
+    if (!await pregunta(`Canviar ${n} ${n > 1 ? 'incidències' : 'incidència'} de "${vell}" a "${nou}"?\n\nNomés canvia el nom de la màquina. El proper resum enviarà el canvi a l'informe de l'encarregat.`)) return;
+    const ara = new Date().toISOString();
+    incidencies.forEach(i => { if (i.maquina === vell) { i.maquinaAnterior = i.maquinaAnterior || vell; i.maquina = nou; i.mod = ara; } });
+    if (escriure(K_INC, incidencies)) { ok(`${n} ${n > 1 ? 'incidències' : 'incidència'} passades a ${nou}`); pinta(); }
+  });
+}
+
 $('cfgDadesInforme').onchange = () => { config.dadesInforme = $('cfgDadesInforme').checked; escriure(K_CFG, config); pinta(); };
 $('reenviarTot').onclick = async () => {
   if (!await pregunta('El proper resum inclourà TOTES les incidències (còpia completa), no només els canvis. Continuar?')) return;
